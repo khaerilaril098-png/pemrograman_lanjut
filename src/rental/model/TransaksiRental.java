@@ -1,3 +1,5 @@
+package rental.model;
+
 import java.time.LocalDate;
 
 public class TransaksiRental {

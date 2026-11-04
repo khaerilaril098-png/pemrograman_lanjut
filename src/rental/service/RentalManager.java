@@ -1,3 +1,9 @@
+package rental.service;
+
+import rental.model.Kendaraan;
+import rental.model.Pelanggan;
+import rental.model.TransaksiRental;
+
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,6 +20,11 @@ public class RentalManager {
             }
         }
         daftarKendaraan.add(k);
+        DatabaseHelper.saveKendaraan(k);
+    }
+
+    public void updateKendaraan(Kendaraan k) {
+        DatabaseHelper.saveKendaraan(k);
     }
 
     public void tambahPelanggan(Pelanggan p) {
@@ -23,9 +34,14 @@ public class RentalManager {
             }
         }
         daftarPelanggan.add(p);
+        DatabaseHelper.savePelanggan(p);
     }
 
-    public void buatTransaksi(String idTrx, String idP, String noPlat, int lamaSewa) {
+    public void updatePelanggan(Pelanggan p) {
+        DatabaseHelper.savePelanggan(p);
+    }
+
+    public TransaksiRental buatTransaksi(String idTrx, String idP, String noPlat, int lamaSewa) {
         for (TransaksiRental t : daftarTransaksi) {
             if (t.getIdTransaksi().equalsIgnoreCase(idTrx)) {
                 throw new IllegalArgumentException("ID Transaksi sudah digunakan!");
@@ -38,12 +54,20 @@ public class RentalManager {
         TransaksiRental trx = new TransaksiRental(idTrx, p, k, LocalDate.now(), lamaSewa);
         trx.mulaiRental();
         daftarTransaksi.add(trx);
+
+        DatabaseHelper.saveTransaksi(trx);
+        return trx;
+    }
+
+    public void updateTransaksi(TransaksiRental t) {
+        DatabaseHelper.saveTransaksi(t);
     }
 
     public void prosesPengembalian(String idTrx) {
         for (TransaksiRental t : daftarTransaksi) {
             if (t.getIdTransaksi().equalsIgnoreCase(idTrx)) {
                 t.prosesPengembalian();
+                DatabaseHelper.saveTransaksi(t);
                 return;
             }
         }
@@ -54,14 +78,14 @@ public class RentalManager {
         for (Kendaraan k : daftarKendaraan) {
             if (k.getNoPlat().equalsIgnoreCase(noPlat)) return k;
         }
-        throw new IllegalArgumentException("Kendaraan tidak ditemukan.");
+        throw new IllegalArgumentException("Kendaraan dengan plat " + noPlat + " tidak ditemukan.");
     }
 
     public Pelanggan cariPelanggan(String id) {
         for (Pelanggan p : daftarPelanggan) {
             if (p.getIdPelanggan().equalsIgnoreCase(id)) return p;
         }
-        throw new IllegalArgumentException("Pelanggan tidak ditemukan.");
+        throw new IllegalArgumentException("Pelanggan dengan ID " + id + " tidak ditemukan.");
     }
 
     public void hapusKendaraan(String noPlat) {
@@ -71,20 +95,22 @@ public class RentalManager {
         }
         for (TransaksiRental transaksi : daftarTransaksi) {
             if (transaksi.getKendaraan() == kendaraan) {
-                throw new IllegalStateException("Kendaraan masih tercatat dalam transaksi. Hapus transaksi selesai terkait terlebih dahulu.");
+                throw new IllegalStateException("Kendaraan masih tercatat dalam riwayat transaksi.");
             }
         }
         daftarKendaraan.remove(kendaraan);
+        DatabaseHelper.deleteKendaraan(noPlat);
     }
 
     public void hapusPelanggan(String idPelanggan) {
         Pelanggan pelanggan = cariPelanggan(idPelanggan);
         for (TransaksiRental transaksi : daftarTransaksi) {
             if (transaksi.getPelanggan() == pelanggan) {
-                throw new IllegalStateException("Pelanggan masih tercatat dalam transaksi. Selesaikan dan hapus transaksi terkait terlebih dahulu.");
+                throw new IllegalStateException("Pelanggan masih tercatat dalam riwayat transaksi.");
             }
         }
         daftarPelanggan.remove(pelanggan);
+        DatabaseHelper.deletePelanggan(idPelanggan);
     }
 
     public TransaksiRental cariTransaksi(String idTransaksi) {
@@ -93,7 +119,7 @@ public class RentalManager {
                 return transaksi;
             }
         }
-        throw new IllegalArgumentException("Transaksi tidak ditemukan.");
+        throw new IllegalArgumentException("Transaksi dengan ID " + idTransaksi + " tidak ditemukan.");
     }
 
     public void hapusTransaksi(String idTransaksi) {
@@ -102,9 +128,47 @@ public class RentalManager {
             throw new IllegalStateException("Transaksi aktif tidak dapat dihapus. Proses pengembalian terlebih dahulu.");
         }
         daftarTransaksi.remove(transaksi);
+        DatabaseHelper.deleteTransaksi(idTransaksi);
+    }
+
+    public boolean loadFromDatabaseIfAvailable() {
+        if (!DatabaseHelper.checkConnection()) return false;
+        List<Kendaraan> kList = DatabaseHelper.loadKendaraan();
+        List<Pelanggan> pList = DatabaseHelper.loadPelanggan();
+        if (kList.isEmpty() && pList.isEmpty()) {
+            return false;
+        }
+        daftarKendaraan = kList;
+        daftarPelanggan = pList;
+        daftarTransaksi = DatabaseHelper.loadTransaksi(this);
+        return true;
     }
 
     public List<Kendaraan> getDaftarKendaraan() { return daftarKendaraan; }
     public List<Pelanggan> getDaftarPelanggan() { return daftarPelanggan; }
     public List<TransaksiRental> getDaftarTransaksi() { return daftarTransaksi; }
+
+    public long hitungTotalPendapatan() {
+        long total = 0;
+        for (TransaksiRental t : daftarTransaksi) {
+            total += t.hitungTotal();
+        }
+        return total;
+    }
+
+    public int hitungKendaraanDisewa() {
+        int count = 0;
+        for (Kendaraan k : daftarKendaraan) {
+            if (!k.isTersedia()) count++;
+        }
+        return count;
+    }
+
+    public int hitungTransaksiAktif() {
+        int count = 0;
+        for (TransaksiRental t : daftarTransaksi) {
+            if ("AKTIF".equals(t.getStatus())) count++;
+        }
+        return count;
+    }
 }

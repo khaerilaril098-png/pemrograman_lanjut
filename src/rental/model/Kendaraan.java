@@ -1,3 +1,5 @@
+package rental.model;
+
 public abstract class Kendaraan {
     private String noPlat;
     private String merk;

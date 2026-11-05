@@ -110,11 +110,8 @@ public class DashboardPanel extends JPanel {
         card.setLayout(new BorderLayout(0, 6));
 
         card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 5, 0, 0, accentColor),
-                BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(AppTheme.BORDER_COLOR, 1),
-                        BorderFactory.createEmptyBorder(14, 18, 14, 18)
-                )
+                BorderFactory.createLineBorder(AppTheme.BORDER_COLOR, 1),
+                BorderFactory.createEmptyBorder(14, 18, 14, 18)
         ));
 
         JLabel lblTitle = new JLabel(title);

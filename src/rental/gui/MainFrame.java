@@ -115,10 +115,10 @@ public class MainFrame extends JFrame {
         lblMenuSection.setAlignmentX(Component.LEFT_ALIGNMENT);
         menuPanel.add(lblMenuSection);
 
-        SidebarButton btnDash = createNavButton("1.  Dashboard", "DASHBOARD", "Ringkasan Sistem & Statistik");
-        SidebarButton btnKendaraan = createNavButton("2.  Kelola Kendaraan", "KENDARAAN", "Manajemen Kendaraan Mobil & Motor");
-        SidebarButton btnPelanggan = createNavButton("3.  Kelola Pelanggan", "PELANGGAN", "Manajemen Data Pelanggan");
-        SidebarButton btnTransaksi = createNavButton("4.  Transaksi Rental", "TRANSAKSI", "Manajemen Penyewaan & Pengembalian");
+        SidebarButton btnDash = createNavButton("Dashboard", "DASHBOARD", "Ringkasan Sistem & Statistik");
+        SidebarButton btnKendaraan = createNavButton("Kelola Kendaraan", "KENDARAAN", "Manajemen Kendaraan Mobil & Motor");
+        SidebarButton btnPelanggan = createNavButton("Kelola Pelanggan", "PELANGGAN", "Manajemen Data Pelanggan");
+        SidebarButton btnTransaksi = createNavButton("Transaksi Rental", "TRANSAKSI", "Manajemen Penyewaan & Pengembalian");
 
         menuPanel.add(btnDash);
         menuPanel.add(Box.createVerticalStrut(10));
@@ -301,9 +301,6 @@ public class MainFrame extends JFrame {
             if (active) {
                 g2.setColor(AppTheme.PRIMARY);
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
-                // Garis aksen putih di sisi kiri saat menu aktif
-                g2.setColor(Color.WHITE);
-                g2.fillRoundRect(0, 8, 4, getHeight() - 16, 4, 4);
             } else if (hovered) {
                 g2.setColor(AppTheme.SIDEBAR_HOVER);
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);

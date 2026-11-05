@@ -286,9 +286,9 @@ public class AppTheme {
             g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
 
             if (borderCol != null) {
-                g2.setColor(borderCol);
-                g2.setStroke(new BasicStroke(1.2f));
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 6, 6);
+                g2.setColor(hovered ? borderCol.darker() : borderCol);
+                g2.setStroke(new BasicStroke(1.8f));
+                g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, 6, 6);
             }
 
             g2.dispose();

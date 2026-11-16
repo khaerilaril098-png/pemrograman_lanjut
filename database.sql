@@ -28,20 +28,21 @@ CREATE TABLE `kendaraan` (
     `jumlah_kursi` INT DEFAULT 0,
     `kapasitas_mesin` INT DEFAULT 0,
     `jenis_transmisi` VARCHAR(30) NOT NULL,
-    `tersedia` TINYINT(1) NOT NULL DEFAULT 1
+    `tersedia` TINYINT(1) NOT NULL DEFAULT 1,
+    `gambar` VARCHAR(255) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-INSERT INTO `kendaraan` (`no_plat`, `jenis`, `merk`, `tarif_per_hari`, `jumlah_kursi`, `kapasitas_mesin`, `jenis_transmisi`, `tersedia`) VALUES
-('DD 1234 XY', 'Motor', 'Honda Vario 160', 85000, 0, 160, 'Matic', 0),
-('DD 2345 AB', 'Motor', 'Yamaha NMAX', 100000, 0, 155, 'Matic', 0),
-('DD 3456 BC', 'Motor', 'Honda Beat', 65000, 0, 110, 'Matic', 1),
-('DD 4567 CD', 'Motor', 'Honda Supra X', 70000, 0, 125, 'Manual', 1),
-('DD 5678 DE', 'Motor', 'Kawasaki KLX', 120000, 0, 150, 'Manual', 1),
-('DD 8899 ZZ', 'Mobil', 'Toyota Avanza', 350000, 7, 0, 'Manual', 0),
-('DD 9900 AA', 'Mobil', 'Daihatsu Xenia', 325000, 7, 0, 'Manual', 1),
-('DD 1100 BB', 'Mobil', 'Honda Brio', 300000, 5, 0, 'Matic', 1),
-('DD 2200 CC', 'Mobil', 'Suzuki Ertiga', 375000, 7, 0, 'Manual', 1),
-('DD 3300 DD', 'Mobil', 'Toyota Innova', 500000, 7, 0, 'Matic', 1);
+INSERT INTO `kendaraan` (`no_plat`, `jenis`, `merk`, `tarif_per_hari`, `jumlah_kursi`, `kapasitas_mesin`, `jenis_transmisi`, `tersedia`, `gambar`) VALUES
+('DD 1234 XY', 'Motor', 'Honda Vario 160', 85000, 0, 160, 'Matic', 0, 'uploads/kendaraan/DD_1234_XY.jpg'),
+('DD 2345 AB', 'Motor', 'Yamaha NMAX', 100000, 0, 155, 'Matic', 0, 'uploads/kendaraan/DD_2345_AB.jpg'),
+('DD 3456 BC', 'Motor', 'Honda Beat', 65000, 0, 110, 'Matic', 1, 'uploads/kendaraan/DD_3456_BC.jpg'),
+('DD 4567 CD', 'Motor', 'Honda Supra X', 70000, 0, 125, 'Manual', 1, 'uploads/kendaraan/DD_4567_CD.jpg'),
+('DD 5678 DE', 'Motor', 'Kawasaki KLX', 120000, 0, 150, 'Manual', 1, 'uploads/kendaraan/DD_5678_DE.jpg'),
+('DD 8899 ZZ', 'Mobil', 'Toyota Avanza', 350000, 7, 0, 'Manual', 0, 'uploads/kendaraan/DD_8899_ZZ.jpg'),
+('DD 9900 AA', 'Mobil', 'Daihatsu Xenia', 325000, 7, 0, 'Manual', 1, 'uploads/kendaraan/DD_9900_AA.jpg'),
+('DD 1100 BB', 'Mobil', 'Honda Brio', 300000, 5, 0, 'Matic', 1, 'uploads/kendaraan/DD_1100_BB.jpg'),
+('DD 2200 CC', 'Mobil', 'Suzuki Ertiga', 375000, 7, 0, 'Manual', 1, 'uploads/kendaraan/DD_2200_CC.jpg'),
+('DD 3300 DD', 'Mobil', 'Toyota Innova', 500000, 7, 0, 'Matic', 1, 'uploads/kendaraan/DD_3300_DD.jpg');
 
 -- 3. Tabel Pelanggan
 DROP TABLE IF EXISTS `pelanggan`;

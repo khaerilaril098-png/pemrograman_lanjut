@@ -19,7 +19,7 @@ public class TransaksiRental {
             throw new IllegalArgumentException("Lama sewa harus lebih dari 0 hari.");
         }
         if (!kendaraan.isTersedia()) {
-            throw new IllegalArgumentException("Kendaraan sedang disewa!");
+            throw new IllegalArgumentException("Kendaraan sedang digunakan!");
         }
         this.idTransaksi = idTransaksi.trim();
         this.pelanggan = pelanggan;
@@ -71,9 +71,9 @@ public class TransaksiRental {
 
     public String cetakTransaksi() {
         return "ID Trx: " + idTransaksi + " | Penyewa: " + pelanggan.getNama() + 
-               " | Kendaraan: " + kendaraan.getNoPlat() + " (" + kendaraan.getMerk() + ")" +
-               " | Mulai: " + tanggalMulai + " | Rencana Kembali: " + getTanggalRencanaKembali() +
-               " | Lama: " + lamaSewa + " hari | Tarif Saat Sewa: Rp" + tarifSaatSewa + 
-               " | Total: Rp" + hitungTotal() + " | Status: " + status;
+                " | Kendaraan: " + kendaraan.getNoPlat() + " (" + kendaraan.getMerk() + ")" +
+                " | Mulai: " + tanggalMulai + " | Rencana Kembali: " + getTanggalRencanaKembali() +
+                " | Lama: " + lamaSewa + " hari | Tarif Saat Sewa: Rp" + tarifSaatSewa + 
+                " | Total: Rp" + hitungTotal() + " | Status: " + status;
     }
 }

@@ -1,10 +1,14 @@
 package rental.model;
 
 public abstract class Kendaraan {
+    public static final String STATUS_TERSEDIA = "Tersedia";
+    public static final String STATUS_DIGUNAKAN = "Digunakan";
+
     private String noPlat;
     private String merk;
     private long tarifPerHari;
     private boolean tersedia;
+    private String gambarPath;
 
     public Kendaraan(String noPlat, String merk, long tarifPerHari) {
         if (noPlat == null || noPlat.trim().isEmpty() || merk == null || merk.trim().isEmpty()) {
@@ -23,6 +27,11 @@ public abstract class Kendaraan {
     public String getMerk() { return merk; }
     public long getTarifPerHari() { return tarifPerHari; }
     public boolean isTersedia() { return tersedia; }
+    public String getGambarPath() { return gambarPath; }
+
+    public void setGambarPath(String gambarPath) {
+        this.gambarPath = (gambarPath == null || gambarPath.trim().isEmpty()) ? null : gambarPath.trim();
+    }
 
     public void setTarifPerHari(long tarif) {
         if (tarif <= 0) {
@@ -44,6 +53,7 @@ public abstract class Kendaraan {
 
     public void tandaiDisewa() { this.tersedia = false; }
     public void tandaiTersedia() { this.tersedia = true; }
+    public String getStatusText() { return tersedia ? STATUS_TERSEDIA : STATUS_DIGUNAKAN; }
 
     public abstract String getJenis();
     public abstract String getDetailKhusus();

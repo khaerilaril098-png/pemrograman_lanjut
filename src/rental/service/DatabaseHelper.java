@@ -1,21 +1,23 @@
 package rental.service;
 
+import java.sql.*;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import rental.config.AppConfig;
 import rental.model.Kendaraan;
 import rental.model.Mobil;
 import rental.model.Motor;
 import rental.model.Pelanggan;
 import rental.model.TransaksiRental;
 
-import java.sql.*;
-import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
-
 public class DatabaseHelper {
-    private static final String DB_URL = "jdbc:mysql://localhost:3306/rental_bormmm?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC";
-    private static final String DB_USER = "root";
-    private static final String DB_PASS = "";
+    private static final String DB_USER = AppConfig.getDbUser();
+    private static final String DB_PASS = AppConfig.getDbPassword();
 
+    private static volatile String activeDbUrl = null;
+    private static volatile String activePort = null;
+    private static volatile boolean gambarColumnEnsured = false;
     private static boolean driverAvailable = false;
 
     static {
@@ -27,11 +29,75 @@ public class DatabaseHelper {
         }
     }
 
+    private static boolean isSchemaReady(Connection conn) {
+        try (Statement st = conn.createStatement()) {
+            st.executeQuery("SELECT 1 FROM kendaraan LIMIT 1");
+            ensureGambarColumn(conn);
+            return true;
+        } catch (SQLException e) {
+            return false;
+        }
+    }
+
+    private static void ensureGambarColumn(Connection conn) {
+        if (gambarColumnEnsured) {
+            return;
+        }
+        try {
+            DatabaseMetaData meta = conn.getMetaData();
+            try (ResultSet rs = meta.getColumns(conn.getCatalog(), null, "kendaraan", "gambar")) {
+                if (!rs.next()) {
+                    try (Statement st = conn.createStatement()) {
+                        st.executeUpdate("ALTER TABLE kendaraan ADD COLUMN gambar VARCHAR(255) DEFAULT NULL");
+                    }
+                }
+            }
+            gambarColumnEnsured = true;
+        } catch (SQLException e) {
+            System.err.println("Peringatan saat memeriksa kolom gambar: " + e.getMessage());
+        }
+    }
+
     public static Connection getConnection() throws SQLException {
         if (!driverAvailable) {
             throw new SQLException("Driver MySQL JDBC tidak ditemukan.");
         }
-        return DriverManager.getConnection(DB_URL, DB_USER, DB_PASS);
+
+        if (activeDbUrl != null) {
+            try {
+                return DriverManager.getConnection(activeDbUrl, DB_USER, DB_PASS);
+            } catch (SQLException ignored) {
+                activeDbUrl = null;
+                activePort = null;
+            }
+        }
+
+        for (String port : AppConfig.getDbPorts()) {
+            String candidateUrl = AppConfig.getDbUrl(port);
+            Connection conn = null;
+            try {
+                conn = DriverManager.getConnection(candidateUrl, DB_USER, DB_PASS);
+                if (isSchemaReady(conn)) {
+                    activeDbUrl = candidateUrl;
+                    activePort = port;
+                    return conn;
+                }
+                conn.close();
+            } catch (SQLException ignored) {
+                if (conn != null) {
+                    try {
+                        conn.close();
+                    } catch (SQLException ignoredClose) {
+                    }
+                }
+            }
+        }
+
+        throw new SQLException("Database MySQL siap pakai tidak ditemukan pada port: " + AppConfig.getDbPorts());
+    }
+
+    public static String getActivePort() {
+        return activePort;
     }
 
     public static boolean checkConnection() {
@@ -43,10 +109,15 @@ public class DatabaseHelper {
         }
     }
 
+    private static boolean isDefaultAdmin(String username, String password) {
+        return AppConfig.getDefaultAdminUser().equalsIgnoreCase(username)
+                && AppConfig.getDefaultAdminPass().equals(password);
+    }
+
     public static boolean validateAdmin(String username, String password) {
         if (!checkConnection()) {
             // Fallback default admin jika MySQL belum aktif
-            return "admin".equalsIgnoreCase(username) && "admin123".equals(password);
+            return isDefaultAdmin(username, password);
         }
 
         String sql = "SELECT * FROM admin WHERE username = ? AND password = ?";
@@ -58,7 +129,7 @@ public class DatabaseHelper {
                 return rs.next();
             }
         } catch (Exception e) {
-            return "admin".equalsIgnoreCase(username) && "admin123".equals(password);
+            return isDefaultAdmin(username, password);
         }
     }
 
@@ -94,6 +165,7 @@ public class DatabaseHelper {
                 int mesin = rs.getInt("kapasitas_mesin");
                 String transmisi = rs.getString("jenis_transmisi");
                 boolean tersedia = rs.getInt("tersedia") == 1;
+                String gambar = rs.getString("gambar");
 
                 Kendaraan k;
                 if ("Mobil".equalsIgnoreCase(jenis)) {
@@ -101,6 +173,7 @@ public class DatabaseHelper {
                 } else {
                     k = new Motor(plat, merk, tarif, mesin, transmisi);
                 }
+                k.setGambarPath(gambar);
                 if (!tersedia) {
                     k.tandaiDisewa();
                 }
@@ -114,15 +187,15 @@ public class DatabaseHelper {
 
     public static void saveKendaraan(Kendaraan k) {
         if (!checkConnection()) return;
-        String sql = "INSERT INTO kendaraan (no_plat, jenis, merk, tarif_per_hari, jumlah_kursi, kapasitas_mesin, jenis_transmisi, tersedia) " +
-                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?) " +
-                     "ON DUPLICATE KEY UPDATE merk=?, tarif_per_hari=?, jumlah_kursi=?, kapasitas_mesin=?, jenis_transmisi=?, tersedia=?";
-        try (Connection conn = getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        String sql = "INSERT INTO kendaraan (no_plat, jenis, merk, tarif_per_hari, jumlah_kursi, kapasitas_mesin, jenis_transmisi, tersedia, gambar) " +
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+                    "ON DUPLICATE KEY UPDATE merk=?, tarif_per_hari=?, jumlah_kursi=?, kapasitas_mesin=?, jenis_transmisi=?, tersedia=?, gambar=?";
+        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             int kursi = (k instanceof Mobil) ? ((Mobil) k).getJumlahKursi() : 0;
             int mesin = (k instanceof Motor) ? ((Motor) k).getKapasitasMesin() : 0;
             String transmisi = (k instanceof Mobil) ? ((Mobil) k).getJenisTransmisi() : ((Motor) k).getJenisTransmisi();
             int statusInt = k.isTersedia() ? 1 : 0;
+            String gambar = k.getGambarPath();
 
             ps.setString(1, k.getNoPlat());
             ps.setString(2, k.getJenis());
@@ -132,13 +205,15 @@ public class DatabaseHelper {
             ps.setInt(6, mesin);
             ps.setString(7, transmisi);
             ps.setInt(8, statusInt);
+            ps.setString(9, gambar);
 
-            ps.setString(9, k.getMerk());
-            ps.setLong(10, k.getTarifPerHari());
-            ps.setInt(11, kursi);
-            ps.setInt(12, mesin);
-            ps.setString(13, transmisi);
-            ps.setInt(14, statusInt);
+            ps.setString(10, k.getMerk());
+            ps.setLong(11, k.getTarifPerHari());
+            ps.setInt(12, kursi);
+            ps.setInt(13, mesin);
+            ps.setString(14, transmisi);
+            ps.setInt(15, statusInt);
+            ps.setString(16, gambar);
 
             ps.executeUpdate();
         } catch (Exception e) {
@@ -150,7 +225,7 @@ public class DatabaseHelper {
         if (!checkConnection()) return;
         String sql = "DELETE FROM kendaraan WHERE no_plat = ?";
         try (Connection conn = getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+            PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, noPlat);
             ps.executeUpdate();
         } catch (Exception e) {
@@ -230,7 +305,6 @@ public class DatabaseHelper {
 
                 // Buat instance transaksi
                 // Jika kendaraan sudah disewa oleh transaksi aktif, lewati pengecekan
-                boolean origStatus = k.isTersedia();
                 k.tandaiTersedia();
                 TransaksiRental tr = new TransaksiRental(idTrx, p, k, ld, lama);
                 if ("SELESAI".equalsIgnoreCase(status)) {

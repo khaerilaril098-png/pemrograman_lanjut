@@ -17,7 +17,7 @@ public class Main {
         // Terapkan Look and Feel Sistem
         try {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (Exception ignored) {}
+        } catch (ClassNotFoundException | InstantiationException | IllegalAccessException | UnsupportedLookAndFeelException ignored) {}
 
         // Inisialisasi Service Manager
         RentalManager manager = new RentalManager();

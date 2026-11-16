@@ -12,7 +12,23 @@ Aplikasi antarmuka grafis (**Java Swing**) untuk sistem manajemen rental kendara
 
 ---
 
-## 🛠️ Langkah-Langkah yang Harus Dilakukan di XAMPP
+## 🐳 Opsi Database Menggunakan Docker (Rekomendasi Tanpa XAMPP)
+
+Jika laptop Anda memiliki **Docker Desktop**, Anda tidak perlu menginstal atau membuka XAMPP sama sekali:
+
+1. **Nyalakan Database:**
+   ```bash
+   docker compose up -d
+   ```
+   MySQL 8.4 dan phpMyAdmin akan otomatis berjalan, dan database `rental_bormmm` langsung terimpor otomatis.
+2. **Kelola Database via Web Browser (Opsional):**
+   - Kunjungi: [http://localhost:8080](http://localhost:8080) (phpMyAdmin web UI).
+3. **Matikan Database (Jika sudah selesai):**
+   ```bash
+   docker compose down
+   ```
+
+---
 
 Ikuti langkah mudah berikut untuk menghubungkan aplikasi ke MySQL di XAMPP:
 
@@ -54,6 +70,15 @@ Pilih salah satu dari 2 cara termudah berikut:
 
 ---
 
+## ⚙️ Konfigurasi Environment & Aplikasi (`.env` & `config.properties`)
+
+Pengaturan koneksi database dan aplikasi kini dipusatkan pada dua file konfigurasi:
+- **`.env`** *(template tersedia di `.env.example`)*: Menyimpan kredensial dan port (`DB_HOST`, `DB_PORT=3306|3308`, `DOCKER_DB_PORT=3308`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `PMA_PORT`, serta akun fallback `DEFAULT_ADMIN_USER` / `DEFAULT_ADMIN_PASS`).
+  - **Auto-deteksi Port (`3306|3308`)**: Aplikasi otomatis mendeteksi database yang aktif dan sudah bermigrasi — baik **Laragon/XAMPP** (`3306`) maupun **Docker** (`3308`) — tanpa bentrok port dan tanpa perlu edit `.env` saat berpindah.
+- **`config.properties`**: Menyimpan pengaturan aplikasi dan parameter JDBC tambahan (`app.name`, `app.address`, `db.useSSL`, `db.allowPublicKeyRetrieval`, `db.serverTimezone`).
+
+---
+
 ## 🗂️ Struktur File Proyek
 ```text
 pemrograman_lanjut_swing/
@@ -63,9 +88,14 @@ pemrograman_lanjut_swing/
 ├── src/
 │   └── rental/
 │       ├── Main.java             # Entry Point & inisialisasi antialiasing
+│       ├── config/               # AppConfig (Pembaca .env & config.properties)
 │       ├── model/                # Kendaraan, Mobil, Motor, Pelanggan, TransaksiRental
 │       ├── service/              # RentalManager & DatabaseHelper (Koneksi MySQL)
 │       └── gui/                  # LoginFrame, MainFrame, Dashboard, Kendaraan, Pelanggan, Transaksi
+├── .env                          # Variabel environment (DB, Docker, Admin default)
+├── .env.example                  # Template variabel environment
+├── config.properties             # Konfigurasi aplikasi & parameter JDBC
+├── docker-compose.yml            # Konfigurasi kontainer MySQL & phpMyAdmin
 ├── database.sql                  # Skema database & tabel MySQL
 ├── setup_database.bat            # Script otomatis impor database ke XAMPP
 ├── build.bat                     # Script kompilasi ulang project (UTF-8)

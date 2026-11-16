@@ -1,0 +1,28 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: rental-bormmm-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: ${MYSQL_ALLOW_EMPTY_PASSWORD:-yes}
+      MYSQL_DATABASE: ${DB_NAME:-rental_bormmm}
+    ports:
+      - "${DOCKER_DB_PORT:-3308}:3306"
+    volumes:
+      - ./database.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - rental_bormmm_data:/var/lib/mysql
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: rental-bormmm-pma
+    restart: unless-stopped
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+    ports:
+      - "${PMA_PORT:-8080}:80"
+    depends_on:
+      - mysql
+
+volumes:
+  rental_bormmm_data:

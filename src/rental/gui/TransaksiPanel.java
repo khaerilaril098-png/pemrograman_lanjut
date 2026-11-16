@@ -19,6 +19,10 @@ public class TransaksiPanel extends JPanel {
     private final JTextField txtSearch;
 
     public TransaksiPanel(RentalManager manager) {
+        this(manager, null);
+    }
+
+    public TransaksiPanel(RentalManager manager, Runnable onOpenKasir) {
         this.manager = manager;
         setLayout(new BorderLayout(16, 16));
         setBackground(AppTheme.BG_LIGHT);
@@ -42,7 +46,13 @@ public class TransaksiPanel extends JPanel {
         JButton btnCetak = AppTheme.createButton("Cetak Struk", AppTheme.PRIMARY_DARK, Color.WHITE);
         JButton btnHapus = AppTheme.createButton("Hapus", AppTheme.DANGER, Color.WHITE);
 
-        btnBaru.addActionListener(e -> showBuatTransaksiDialog());
+        btnBaru.addActionListener(e -> {
+            if (onOpenKasir != null) {
+                onOpenKasir.run();
+            } else {
+                showBuatTransaksiDialog();
+            }
+        });
         btnKembali.addActionListener(e -> prosesPengembalian());
         btnEditLama.addActionListener(e -> showEditLamaDialog());
         btnCetak.addActionListener(e -> showStrukDialog());
@@ -56,33 +66,29 @@ public class TransaksiPanel extends JPanel {
         topPanel.add(actionBtns, BorderLayout.EAST);
 
         // Filter Bar Card
-        JPanel filterCard = AppTheme.createCardPanel();
-        filterCard.setLayout(new FlowLayout(FlowLayout.LEFT, 12, 4));
+        JPanel filterCard = AppTheme.createCardPanel(new Insets(12, 16, 12, 16));
+        filterCard.setLayout(new FlowLayout(FlowLayout.LEFT, 10, 2));
 
-        JLabel lblCari = new JLabel("Cari ID / Pelanggan / Plat:");
-        lblCari.setFont(AppTheme.FONT_BOLD);
-        lblCari.setForeground(AppTheme.TEXT_PRIMARY);
-        filterCard.add(lblCari);
+        filterCard.add(AppTheme.createFormLabel("Cari ID / Pelanggan / Plat:"));
 
         txtSearch = AppTheme.createStyledTextField(16);
         txtSearch.addKeyListener(new java.awt.event.KeyAdapter() {
+            @Override
             public void keyReleased(java.awt.event.KeyEvent evt) { refreshTable(); }
         });
         filterCard.add(txtSearch);
 
-        filterCard.add(Box.createHorizontalStrut(8));
-        JLabel lblStatus = new JLabel("Status Transaksi:");
-        lblStatus.setFont(AppTheme.FONT_BOLD);
-        lblStatus.setForeground(AppTheme.TEXT_PRIMARY);
-        filterCard.add(lblStatus);
+        filterCard.add(Box.createHorizontalStrut(6));
+        filterCard.add(AppTheme.createFormLabel("Status Transaksi:"));
 
         cbFilterStatus = AppTheme.createStyledComboBox(new String[]{"Semua Status", "AKTIF", "SELESAI"});
-        cbFilterStatus.setPreferredSize(new Dimension(145, 32));
+        cbFilterStatus.setPreferredSize(new Dimension(145, 34));
         cbFilterStatus.addActionListener(e -> refreshTable());
         filterCard.add(cbFilterStatus);
 
-        filterCard.add(Box.createHorizontalStrut(8));
-        JButton btnReset = AppTheme.createOutlineButton("Reset Filter", AppTheme.PRIMARY, AppTheme.PRIMARY_DARK);
+        filterCard.add(Box.createHorizontalStrut(6));
+        JButton btnReset = AppTheme.createOutlineButton("Reset", AppTheme.PRIMARY, AppTheme.PRIMARY_DARK);
+        btnReset.setPreferredSize(new Dimension(85, 34));
         btnReset.addActionListener(e -> {
             txtSearch.setText("");
             cbFilterStatus.setSelectedIndex(0);
@@ -97,7 +103,7 @@ public class TransaksiPanel extends JPanel {
         add(northContainer, BorderLayout.NORTH);
 
         // Table in Card
-        JPanel tableCard = AppTheme.createCardPanel();
+        JPanel tableCard = AppTheme.createCardPanel(new Insets(14, 14, 14, 14));
         tableCard.setLayout(new BorderLayout());
 
         String[] columns = {"ID Trx", "Nama Pelanggan", "Unit Kendaraan", "Tgl Mulai", "Rencana Kembali", "Durasi", "Tarif / Hari", "Total Biaya", "Status"};
@@ -107,31 +113,13 @@ public class TransaksiPanel extends JPanel {
         };
         table = new JTable(tableModel);
         AppTheme.styleTable(table);
-        AppTheme.setColumnWidths(table, 75, 165, 200, 95, 110, 75, 110, 115, 85);
+        AppTheme.setColumnWidths(table, 75, 165, 200, 95, 110, 75, 110, 115, 100);
 
-        // Status Renderer
-        table.getColumnModel().getColumn(8).setCellRenderer(new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable t, Object val, boolean isSel, boolean hasFoc, int r, int c) {
-                JLabel comp = (JLabel) super.getTableCellRendererComponent(t, val, isSel, hasFoc, r, c);
-                comp.setOpaque(true);
-                comp.setHorizontalAlignment(JLabel.CENTER);
-                comp.setBackground(isSel ? AppTheme.PRIMARY_LIGHT : (r % 2 == 0 ? Color.WHITE : new Color(245, 249, 255)));
-                String s = (val != null) ? val.toString() : "";
-                if ("AKTIF".equalsIgnoreCase(s)) {
-                    comp.setForeground(AppTheme.WARNING);
-                    comp.setFont(AppTheme.FONT_BOLD);
-                } else {
-                    comp.setForeground(AppTheme.SUCCESS);
-                    comp.setFont(AppTheme.FONT_BOLD);
-                }
-                comp.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, new Color(210, 222, 238)));
-                return comp;
-            }
-        });
+        // Status Renderer (Pill kapsul membulat)
+        table.getColumnModel().getColumn(8).setCellRenderer(AppTheme.createStatusPillRenderer());
 
         JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createLineBorder(AppTheme.BORDER_COLOR));
+        scroll.setBorder(BorderFactory.createLineBorder(new Color(220, 229, 240)));
         scroll.getViewport().setBackground(Color.WHITE);
         tableCard.add(scroll, BorderLayout.CENTER);
 
@@ -139,7 +127,7 @@ public class TransaksiPanel extends JPanel {
         refreshTable();
     }
 
-    public void refreshTable() {
+    public final void refreshTable() {
         tableModel.setRowCount(0);
         String search = txtSearch.getText().trim().toLowerCase();
         String fStatus = (String) cbFilterStatus.getSelectedItem();
@@ -186,14 +174,19 @@ public class TransaksiPanel extends JPanel {
         }
 
         JDialog dlg = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), "Buat Transaksi Rental Baru", true);
-        dlg.setLayout(new BorderLayout(16, 16));
-        dlg.setSize(520, 400);
+        dlg.setLayout(new BorderLayout());
+        dlg.setSize(540, 360);
+        dlg.setResizable(false);
         dlg.setLocationRelativeTo(this);
         dlg.getContentPane().setBackground(Color.WHITE);
 
-        JPanel form = new JPanel(new GridLayout(5, 2, 12, 14));
-        form.setBorder(new EmptyBorder(24, 24, 10, 24));
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setBorder(new EmptyBorder(20, 24, 16, 24));
         form.setBackground(Color.WHITE);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.insets = new Insets(6, 0, 6, 12);
+        gbc.anchor = GridBagConstraints.WEST;
 
         JTextField txtIdTrx = AppTheme.createStyledTextField(15);
         txtIdTrx.setText("TRX-0" + (manager.getDaftarTransaksi().size() + 1));
@@ -226,28 +219,25 @@ public class TransaksiPanel extends JPanel {
                         lblTotalEstimasi.setText(AppTheme.formatRupiah(tarif * lama));
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (NumberFormatException ignored) {}
         };
 
         cbKendaraan.addActionListener(e -> hitungEstimasi.run());
         txtLama.addKeyListener(new java.awt.event.KeyAdapter() {
+            @Override
             public void keyReleased(java.awt.event.KeyEvent evt) { hitungEstimasi.run(); }
         });
         hitungEstimasi.run();
 
-        form.add(createFormLabel("ID Transaksi:"));
-        form.add(txtIdTrx);
-        form.add(createFormLabel("Pilih Pelanggan:"));
-        form.add(cbPelanggan);
-        form.add(createFormLabel("Pilih Kendaraan Tersedia:"));
-        form.add(cbKendaraan);
-        form.add(createFormLabel("Lama Sewa (Hari):"));
-        form.add(txtLama);
-        form.add(createFormLabel("Estimasi Total Biaya:"));
-        form.add(lblTotalEstimasi);
+        addFormRow(form, gbc, 0, AppTheme.createFormLabel("ID Transaksi:"), txtIdTrx);
+        addFormRow(form, gbc, 1, AppTheme.createFormLabel("Pilih Pelanggan:"), cbPelanggan);
+        addFormRow(form, gbc, 2, AppTheme.createFormLabel("Kendaraan Tersedia:"), cbKendaraan);
+        addFormRow(form, gbc, 3, AppTheme.createFormLabel("Lama Sewa (Hari):"), txtLama);
+        addFormRow(form, gbc, 4, AppTheme.createFormLabel("Estimasi Total Biaya:"), lblTotalEstimasi);
 
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 14));
-        btnPanel.setBackground(Color.WHITE);
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 12));
+        btnPanel.setBackground(new Color(248, 250, 252));
+        btnPanel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_COLOR));
         JButton btnBatal = AppTheme.createOutlineButton("Batal", AppTheme.BORDER_COLOR, AppTheme.TEXT_PRIMARY);
         JButton btnSimpan = AppTheme.createButton("Mulai Rental", AppTheme.PRIMARY, Color.WHITE);
 
@@ -260,10 +250,10 @@ public class TransaksiPanel extends JPanel {
                 int lama = Integer.parseInt(txtLama.getText().trim());
 
                 manager.buatTransaksi(idTrx, idP, noPlat, lama);
-                JOptionPane.showMessageDialog(dlg, "Transaksi rental berhasil dibuat & kendaraan telah ditandai sedang disewa!", "Sukses", JOptionPane.INFORMATION_MESSAGE);
+                JOptionPane.showMessageDialog(dlg, "Transaksi rental berhasil dibuat & kendaraan kini berstatus DIGUNAKAN!", "Sukses", JOptionPane.INFORMATION_MESSAGE);
                 dlg.dispose();
                 refreshTable();
-            } catch (Exception ex) {
+            } catch (IllegalArgumentException ex) {
                 JOptionPane.showMessageDialog(dlg, ex.getMessage(), "Kesalahan", JOptionPane.ERROR_MESSAGE);
             }
         });
@@ -276,11 +266,15 @@ public class TransaksiPanel extends JPanel {
         dlg.setVisible(true);
     }
 
-    private JLabel createFormLabel(String text) {
-        JLabel lbl = new JLabel(text);
-        lbl.setFont(AppTheme.FONT_BOLD);
-        lbl.setForeground(AppTheme.TEXT_PRIMARY);
-        return lbl;
+    private void addFormRow(JPanel form, GridBagConstraints gbc, int row, JComponent label, JComponent field) {
+        gbc.gridx = 0;
+        gbc.gridy = row;
+        gbc.weightx = 0.0;
+        form.add(label, gbc);
+
+        gbc.gridx = 1;
+        gbc.weightx = 1.0;
+        form.add(field, gbc);
     }
 
     private void prosesPengembalian() {
@@ -309,7 +303,7 @@ public class TransaksiPanel extends JPanel {
                 manager.prosesPengembalian(idTrx);
                 JOptionPane.showMessageDialog(this, "Pengembalian berhasil! Kendaraan " + trx.getKendaraan().getNoPlat() + " kini kembali berstatus TERSEDIA.", "Sukses", JOptionPane.INFORMATION_MESSAGE);
                 refreshTable();
-            } catch (Exception ex) {
+            } catch (IllegalArgumentException | IllegalStateException ex) {
                 JOptionPane.showMessageDialog(this, ex.getMessage(), "Kesalahan", JOptionPane.ERROR_MESSAGE);
             }
         }
@@ -339,7 +333,7 @@ public class TransaksiPanel extends JPanel {
 
                 JOptionPane.showMessageDialog(this, "Durasi sewa berhasil diperbarui!", "Sukses", JOptionPane.INFORMATION_MESSAGE);
                 refreshTable();
-            } catch (Exception ex) {
+            } catch (IllegalArgumentException ex) {
                 JOptionPane.showMessageDialog(this, ex.getMessage(), "Kesalahan", JOptionPane.ERROR_MESSAGE);
             }
         }
@@ -354,11 +348,15 @@ public class TransaksiPanel extends JPanel {
 
         String idTrx = (String) tableModel.getValueAt(row, 0);
         TransaksiRental t = manager.cariTransaksi(idTrx);
+        showStrukDialog(this, t);
+    }
 
-        JDialog dlg = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), "Struk Rental - " + idTrx, true);
+    public static void showStrukDialog(Component parent, TransaksiRental t) {
+        Window owner = parent != null ? SwingUtilities.getWindowAncestor(parent) : null;
+        JDialog dlg = new JDialog(owner, "Struk Rental - " + t.getIdTransaksi(), Dialog.ModalityType.APPLICATION_MODAL);
         dlg.setLayout(new BorderLayout(16, 16));
         dlg.setSize(500, 540);
-        dlg.setLocationRelativeTo(this);
+        dlg.setLocationRelativeTo(parent);
         dlg.getContentPane().setBackground(Color.WHITE);
 
         JTextArea txtReceipt = new JTextArea();
@@ -428,7 +426,7 @@ public class TransaksiPanel extends JPanel {
                 manager.hapusTransaksi(idTrx);
                 JOptionPane.showMessageDialog(this, "Data transaksi berhasil dihapus.", "Sukses", JOptionPane.INFORMATION_MESSAGE);
                 refreshTable();
-            } catch (Exception ex) {
+            } catch (IllegalArgumentException | IllegalStateException ex) {
                 JOptionPane.showMessageDialog(this, ex.getMessage(), "Gagal Menghapus", JOptionPane.ERROR_MESSAGE);
             }
         }

@@ -41,6 +41,6 @@ public class Motor extends Kendaraan {
 
     @Override
     public String tampilkanInfo() {
-        return "[MOTOR] Plat: " + getNoPlat() + " | Merk: " + getMerk() + " | Spesifikasi: " + getDetailKhusus() + " | Tarif: Rp" + getTarifPerHari() + "/hari | Status: " + (isTersedia() ? "Tersedia" : "Sedang Disewa");
+        return "[MOTOR] Plat: " + getNoPlat() + " | Merk: " + getMerk() + " | Spesifikasi: " + getDetailKhusus() + " | Tarif: Rp" + getTarifPerHari() + "/hari | Status: " + getStatusText();
     }
 }

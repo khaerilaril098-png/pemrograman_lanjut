@@ -91,7 +91,7 @@ public class RentalManager {
     public void hapusKendaraan(String noPlat) {
         Kendaraan kendaraan = cariKendaraan(noPlat);
         if (!kendaraan.isTersedia()) {
-            throw new IllegalStateException("Kendaraan sedang disewa dan tidak dapat dihapus.");
+            throw new IllegalStateException("Kendaraan sedang digunakan dan tidak dapat dihapus.");
         }
         for (TransaksiRental transaksi : daftarTransaksi) {
             if (transaksi.getKendaraan() == kendaraan) {
@@ -170,5 +170,37 @@ public class RentalManager {
             if ("AKTIF".equals(t.getStatus())) count++;
         }
         return count;
+    }
+
+    public String generateNextPelangganId() {
+        int num = daftarPelanggan.size() + 1;
+        while (true) {
+            String candidate = String.format("PLG-%02d", num);
+            boolean exists = false;
+            for (Pelanggan p : daftarPelanggan) {
+                if (p.getIdPelanggan().equalsIgnoreCase(candidate)) {
+                    exists = true;
+                    break;
+                }
+            }
+            if (!exists) return candidate;
+            num++;
+        }
+    }
+
+    public String generateNextTransaksiId() {
+        int num = daftarTransaksi.size() + 1;
+        while (true) {
+            String candidate = String.format("TRX-%02d", num);
+            boolean exists = false;
+            for (TransaksiRental t : daftarTransaksi) {
+                if (t.getIdTransaksi().equalsIgnoreCase(candidate)) {
+                    exists = true;
+                    break;
+                }
+            }
+            if (!exists) return candidate;
+            num++;
+        }
     }
 }

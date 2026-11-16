@@ -1,14 +1,27 @@
 package rental.gui;
 
+import javax.imageio.ImageIO;
 import javax.swing.*;
+import javax.swing.border.AbstractBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.plaf.basic.BasicComboBoxUI;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableColumnModel;
+import javax.swing.text.JTextComponent;
 import java.awt.*;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.text.NumberFormat;
 import java.util.Locale;
 
@@ -62,30 +75,64 @@ public class AppTheme {
     }
 
     public static JPanel createCardPanel() {
-        JPanel card = new JPanel();
-        card.setBackground(CARD_BG);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(BORDER_COLOR, 1),
-                new EmptyBorder(18, 20, 18, 20)
-        ));
+        return createCardPanel(new Insets(18, 20, 18, 20));
+    }
+
+    public static JPanel createCardPanel(Insets padding) {
+        RoundedPanel card = new RoundedPanel(16, CARD_BG, BORDER_COLOR);
+        card.setLayout(new FlowLayout());
+        if (padding != null) {
+            card.setBorder(new EmptyBorder(padding.top, padding.left, padding.bottom, padding.right));
+        }
         return card;
     }
 
     public static JTextField createStyledTextField(int columns) {
         JTextField txt = new JTextField(columns);
-        txt.setFont(FONT_BODY);
-        txt.setForeground(TEXT_PRIMARY);
-        txt.setBackground(Color.WHITE);
-        txt.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(BORDER_COLOR, 1),
-                new EmptyBorder(6, 10, 6, 10)
-        ));
+        styleTextInput(txt);
+        Dimension pref = txt.getPreferredSize();
+        txt.setPreferredSize(new Dimension(pref.width, 34));
         return txt;
     }
 
+    public static void stylePasswordField(JPasswordField pf) {
+        styleTextInput(pf);
+    }
+
+    public static void styleTextInput(JTextComponent comp) {
+        comp.setFont(FONT_BODY);
+        comp.setForeground(TEXT_PRIMARY);
+        comp.setBackground(Color.WHITE);
+        comp.setOpaque(true);
+        Insets pad = new Insets(6, 12, 6, 12);
+        RoundedBorder idleBorder = new RoundedBorder(10, BORDER_COLOR, 1, pad);
+        RoundedBorder focusBorder = new RoundedBorder(10, PRIMARY, 2, pad);
+        comp.setBorder(idleBorder);
+        comp.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                comp.setBorder(focusBorder);
+                comp.repaint();
+            }
+
+            @Override
+            public void focusLost(FocusEvent e) {
+                comp.setBorder(idleBorder);
+                comp.repaint();
+            }
+        });
+    }
+
+    public static JLabel createFormLabel(String text) {
+        JLabel lbl = new JLabel(text);
+        lbl.setFont(FONT_BOLD);
+        lbl.setForeground(TEXT_PRIMARY);
+        return lbl;
+    }
+
     /**
-     * Membuat JComboBox dengan garis batas (border) 4 sisi penuh (kiri, kanan, atas, bawah)
-     * agar garis bagian kanan tidak terpotong oleh tema bawaan Windows.
+     * Membuat JComboBox dengan garis batas membulat (rounded border) 4 sisi penuh
+     * agar tampil modern dan tidak terpotong oleh tema bawaan Windows.
      */
     public static <T> JComboBox<T> createStyledComboBox(T[] items) {
         JComboBox<T> cb = new JComboBox<>(items);
@@ -97,9 +144,10 @@ public class AppTheme {
         cb.setFont(FONT_BODY);
         cb.setForeground(TEXT_PRIMARY);
         cb.setBackground(Color.WHITE);
+        cb.setOpaque(true);
         cb.setFocusable(false);
 
-        // Gunakan UI custom agar garis kanan (right border) tidak pernah hilang
+        // Gunakan UI custom agar garis kanan dan sudut membulat tidak pernah terpotong
         cb.setUI(new BasicComboBoxUI() {
             @Override
             protected JButton createArrowButton() {
@@ -144,7 +192,8 @@ public class AppTheme {
                 JLabel lbl = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
                 lbl.setFont(FONT_BODY);
                 lbl.setBorder(new EmptyBorder(6, 10, 6, 10));
-                if (isSelected) {
+                lbl.setOpaque(true);
+                if (isSelected && index >= 0) {
                     lbl.setBackground(PRIMARY_LIGHT);
                     lbl.setForeground(PRIMARY_DARK);
                 } else {
@@ -155,26 +204,28 @@ public class AppTheme {
             }
         });
 
-        // Garis kotak utuh 4 sisi (Atas, Bawah, Kiri, Kanan)
-        cb.setBorder(BorderFactory.createLineBorder(BORDER_COLOR, 1));
+        cb.setBorder(new RoundedBorder(10, BORDER_COLOR, 1, new Insets(2, 6, 2, 6)));
+        Dimension pref = cb.getPreferredSize();
+        cb.setPreferredSize(new Dimension(Math.max(pref.width, 120), 34));
     }
 
     /**
      * Mengatur tampilan JTable beserta Header dan selnya agar memiliki garis batas
-     * vertikal dan horizontal yang utuh termasuk di bagian paling kanan.
+     * vertikal dan horizontal yang rapi serta seleksi baris tunggal.
      */
     public static void styleTable(JTable table) {
         table.setFont(FONT_BODY);
-        table.setRowHeight(36);
-        Color gridLineColor = new Color(210, 222, 238);
+        table.setRowHeight(38);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        Color gridLineColor = new Color(220, 229, 240);
         table.setGridColor(gridLineColor);
         table.setSelectionBackground(PRIMARY_LIGHT);
         table.setSelectionForeground(PRIMARY_DARK);
         table.setShowVerticalLines(true);
         table.setShowHorizontalLines(true);
-        table.setIntercellSpacing(new Dimension(1, 1));
+        table.setIntercellSpacing(new Dimension(0, 0));
         table.setFillsViewportHeight(true);
-        table.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, gridLineColor));
+        table.setBorder(BorderFactory.createEmptyBorder());
 
         JTableHeader header = table.getTableHeader();
         header.setPreferredSize(new Dimension(header.getWidth(), 40));
@@ -228,10 +279,10 @@ public class AppTheme {
     }
 
     public static class CustomColorButton extends JButton {
-        private Color normalBg;
-        private Color hoverBg;
-        private Color textFg;
-        private Color borderCol;
+        private final Color normalBg;
+        private final Color hoverBg;
+        private final Color textFg;
+        private final Color borderCol;
         private boolean hovered = false;
 
         public CustomColorButton(String text, Color bg, Color fg, Color borderCol) {
@@ -283,17 +334,291 @@ public class AppTheme {
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
             g2.setColor(hovered ? hoverBg : normalBg);
-            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
+            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
 
             if (borderCol != null) {
                 g2.setColor(hovered ? borderCol.darker() : borderCol);
-                g2.setStroke(new BasicStroke(1.8f));
-                g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, 6, 6);
+                g2.setStroke(new BasicStroke(1.5f));
+                g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, 12, 12);
             }
 
             g2.dispose();
             setForeground(textFg);
             super.paintComponent(g);
         }
+    }
+
+    public static class RoundedPanel extends JPanel {
+        private final int radius;
+        private Color borderColor;
+        private int borderThickness = 1;
+        private Color topStripeColor;
+
+        public RoundedPanel(int radius, Color bg, Color borderColor) {
+            this(new FlowLayout(), radius, bg, borderColor);
+        }
+
+        public RoundedPanel(LayoutManager layout, int radius, Color bg, Color borderColor) {
+            super(layout);
+            this.radius = radius;
+            this.borderColor = borderColor;
+            setOpaque(false);
+            if (bg != null) {
+                setBackground(bg);
+            }
+        }
+
+        public void setBorderColor(Color borderColor) {
+            this.borderColor = borderColor;
+            repaint();
+        }
+
+        public void setBorderThickness(int thickness) {
+            this.borderThickness = Math.max(1, thickness);
+            repaint();
+        }
+
+        public void setTopStripeColor(Color stripeColor) {
+            this.topStripeColor = stripeColor;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            int w = getWidth();
+            int h = getHeight();
+            Shape rr = new RoundRectangle2D.Float(0, 0, Math.max(0, w - 1), Math.max(0, h - 1), radius, radius);
+
+            if (getBackground() != null) {
+                g2.setColor(getBackground());
+                g2.fill(rr);
+            }
+
+            if (topStripeColor != null) {
+                Shape oldClip = g2.getClip();
+                g2.setClip(rr);
+                g2.setColor(topStripeColor);
+                g2.fillRect(0, 0, w, 4);
+                g2.setClip(oldClip);
+            }
+
+            if (borderColor != null && borderThickness > 0) {
+                g2.setColor(borderColor);
+                g2.setStroke(new BasicStroke((float) borderThickness));
+                float inset = borderThickness / 2.0f;
+                g2.draw(new RoundRectangle2D.Float(
+                        inset,
+                        inset,
+                        Math.max(0, w - borderThickness - 0.5f),
+                        Math.max(0, h - borderThickness - 0.5f),
+                        radius,
+                        radius
+                ));
+            }
+
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+
+    public static class RoundedBorder extends AbstractBorder {
+        private final int radius;
+        private final Color color;
+        private final int thickness;
+        private final Insets padding;
+
+        public RoundedBorder(int radius, Color color, int thickness, Insets padding) {
+            this.radius = radius;
+            this.color = color;
+            this.thickness = thickness;
+            this.padding = padding;
+        }
+
+        @Override
+        public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            RoundRectangle2D.Float roundRect = new RoundRectangle2D.Float(
+                    x + 0.5f,
+                    y + 0.5f,
+                    Math.max(0, width - 1.5f),
+                    Math.max(0, height - 1.5f),
+                    radius,
+                    radius
+            );
+
+            // Mask outer corners using parent background so opaque inputs/combos appear cleanly rounded
+            Color parentBg = (c.getParent() != null && c.getParent().getBackground() != null)
+                    ? c.getParent().getBackground()
+                    : BG_LIGHT;
+            java.awt.geom.Area outerMask = new java.awt.geom.Area(new Rectangle(x, y, width, height));
+            outerMask.subtract(new java.awt.geom.Area(roundRect));
+            g2.setColor(parentBg);
+            g2.fill(outerMask);
+
+            g2.setColor(color);
+            g2.setStroke(new BasicStroke((float) thickness));
+            float inset = thickness / 2.0f;
+            g2.draw(new RoundRectangle2D.Float(
+                    x + inset,
+                    y + inset,
+                    Math.max(0, width - thickness - 0.5f),
+                    Math.max(0, height - thickness - 0.5f),
+                    radius,
+                    radius
+            ));
+            g2.dispose();
+        }
+
+        @Override
+        public Insets getBorderInsets(Component c) {
+            return new Insets(padding.top, padding.left, padding.bottom, padding.right);
+        }
+
+        @Override
+        public Insets getBorderInsets(Component c, Insets insets) {
+            insets.top = padding.top;
+            insets.left = padding.left;
+            insets.bottom = padding.bottom;
+            insets.right = padding.right;
+            return insets;
+        }
+    }
+
+    public static JLabel createPillLabel(String text, Color bg, Color fg) {
+        JLabel lbl = new JLabel(text) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int h = getHeight();
+                g2.setColor(bg);
+                g2.fillRoundRect(0, 0, Math.max(0, getWidth() - 1), Math.max(0, h - 1), h, h);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        lbl.setOpaque(false);
+        lbl.setFont(FONT_SMALL_BOLD);
+        lbl.setForeground(fg);
+        lbl.setHorizontalAlignment(SwingConstants.CENTER);
+        lbl.setBorder(new EmptyBorder(3, 10, 3, 10));
+        return lbl;
+    }
+
+    public static DefaultTableCellRenderer createStatusPillRenderer() {
+        return new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable t, Object val, boolean isSel, boolean hasFoc, int r, int c) {
+                String text = val != null ? val.toString() : "";
+                Color bg;
+                Color fg;
+                if ("Tersedia".equalsIgnoreCase(text) || "SELESAI".equalsIgnoreCase(text)) {
+                    bg = new Color(209, 250, 229);
+                    fg = new Color(6, 95, 70);
+                } else if ("Digunakan".equalsIgnoreCase(text) || "AKTIF".equalsIgnoreCase(text)) {
+                    bg = new Color(254, 243, 199);
+                    fg = new Color(146, 64, 14);
+                } else {
+                    bg = new Color(226, 232, 240);
+                    fg = TEXT_PRIMARY;
+                }
+
+                JPanel cell = new JPanel(new GridBagLayout());
+                cell.setOpaque(true);
+                cell.setBackground(isSel ? PRIMARY_LIGHT : (r % 2 == 0 ? Color.WHITE : new Color(245, 249, 255)));
+                cell.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, new Color(220, 229, 240)));
+                cell.add(createPillLabel(text, bg, fg));
+                return cell;
+            }
+        };
+    }
+
+    /**
+     * Menyalin file gambar kendaraan ke folder "uploads/kendaraan/" dan mengembalikan path relatifnya.
+     */
+    public static String copyVehicleImage(File sourceFile, String noPlat) throws IOException {
+        Path uploadDir = Paths.get("uploads", "kendaraan");
+        Files.createDirectories(uploadDir);
+
+        String originalName = sourceFile.getName();
+        String ext = "";
+        int dotIdx = originalName.lastIndexOf('.');
+        if (dotIdx >= 0) {
+            ext = originalName.substring(dotIdx).toLowerCase(Locale.ROOT);
+        }
+        String safePlat = noPlat.trim().toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]+", "_");
+        String fileName = safePlat + "_" + System.currentTimeMillis() + ext;
+        Path destPath = uploadDir.resolve(fileName);
+        Files.copy(sourceFile.toPath(), destPath, StandardCopyOption.REPLACE_EXISTING);
+        return "uploads/kendaraan/" + fileName;
+    }
+
+    /**
+     * Memuat gambar kendaraan dan mengubah ukurannya secara proporsional dengan sudut membulat.
+     */
+    public static ImageIcon loadVehicleImageIcon(String imagePath, int width, int height) {
+        if (imagePath != null && !imagePath.trim().isEmpty()) {
+            File file = new File(imagePath);
+            if (file.exists() && file.isFile()) {
+                try {
+                    BufferedImage src = ImageIO.read(file);
+                    if (src != null) {
+                        return new ImageIcon(renderRoundedCover(src, width, height));
+                    }
+                } catch (IOException ignored) {
+                }
+            }
+        }
+        return createPlaceholderIcon(width, height);
+    }
+
+    private static BufferedImage renderRoundedCover(BufferedImage src, int width, int height) {
+        BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = out.createGraphics();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+
+        g2.setClip(new RoundRectangle2D.Float(0, 0, width, height, 12, 12));
+        double scale = Math.max((double) width / src.getWidth(), (double) height / src.getHeight());
+        int drawW = (int) Math.round(src.getWidth() * scale);
+        int drawH = (int) Math.round(src.getHeight() * scale);
+        int x = (width - drawW) / 2;
+        int y = (height - drawH) / 2;
+        g2.drawImage(src, x, y, drawW, drawH, null);
+
+        g2.setClip(null);
+        g2.setColor(BORDER_COLOR);
+        g2.setStroke(new BasicStroke(1f));
+        g2.drawRoundRect(0, 0, width - 1, height - 1, 12, 12);
+        g2.dispose();
+        return out;
+    }
+
+    public static ImageIcon createPlaceholderIcon(int width, int height) {
+        BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = out.createGraphics();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
+        g2.setColor(new Color(239, 246, 255));
+        g2.fillRoundRect(0, 0, width - 1, height - 1, 12, 12);
+        g2.setColor(new Color(191, 219, 254));
+        g2.setStroke(new BasicStroke(1f));
+        g2.drawRoundRect(0, 0, width - 1, height - 1, 12, 12);
+
+        g2.setColor(new Color(100, 116, 139));
+        g2.setFont(new Font("Segoe UI", Font.PLAIN, width < 90 ? 10 : 12));
+        String label = width < 90 ? "No Foto" : "Belum Ada Foto";
+        FontMetrics fm = g2.getFontMetrics();
+        int tx = (width - fm.stringWidth(label)) / 2;
+        int ty = (height - fm.getHeight()) / 2 + fm.getAscent();
+        g2.drawString(label, tx, ty);
+        g2.dispose();
+        return new ImageIcon(out);
     }
 }

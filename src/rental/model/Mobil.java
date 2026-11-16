@@ -41,6 +41,6 @@ public class Mobil extends Kendaraan {
 
     @Override
     public String tampilkanInfo() {
-        return "[MOBIL] Plat: " + getNoPlat() + " | Merk: " + getMerk() + " | Spesifikasi: " + getDetailKhusus() + " | Tarif: Rp" + getTarifPerHari() + "/hari | Status: " + (isTersedia() ? "Tersedia" : "Sedang Disewa");
+        return "[MOBIL] Plat: " + getNoPlat() + " | Merk: " + getMerk() + " | Spesifikasi: " + getDetailKhusus() + " | Tarif: Rp" + getTarifPerHari() + "/hari | Status: " + getStatusText();
     }
 }

@@ -46,22 +46,21 @@ public class PelangganPanel extends JPanel {
         topPanel.add(actionBtns, BorderLayout.EAST);
 
         // Filter Bar Card
-        JPanel filterCard = AppTheme.createCardPanel();
-        filterCard.setLayout(new FlowLayout(FlowLayout.LEFT, 12, 4));
+        JPanel filterCard = AppTheme.createCardPanel(new Insets(12, 16, 12, 16));
+        filterCard.setLayout(new FlowLayout(FlowLayout.LEFT, 10, 2));
 
-        JLabel lblCari = new JLabel("Cari ID / Nama / No HP:");
-        lblCari.setFont(AppTheme.FONT_BOLD);
-        lblCari.setForeground(AppTheme.TEXT_PRIMARY);
-        filterCard.add(lblCari);
+        filterCard.add(AppTheme.createFormLabel("Cari ID / Nama / No HP:"));
 
         txtSearch = AppTheme.createStyledTextField(20);
         txtSearch.addKeyListener(new java.awt.event.KeyAdapter() {
+            @Override
             public void keyReleased(java.awt.event.KeyEvent evt) { refreshTable(); }
         });
         filterCard.add(txtSearch);
 
-        filterCard.add(Box.createHorizontalStrut(8));
-        JButton btnReset = AppTheme.createOutlineButton("Reset Pencarian", AppTheme.PRIMARY, AppTheme.PRIMARY_DARK);
+        filterCard.add(Box.createHorizontalStrut(6));
+        JButton btnReset = AppTheme.createOutlineButton("Reset", AppTheme.PRIMARY, AppTheme.PRIMARY_DARK);
+        btnReset.setPreferredSize(new Dimension(85, 34));
         btnReset.addActionListener(e -> {
             txtSearch.setText("");
             refreshTable();
@@ -75,7 +74,7 @@ public class PelangganPanel extends JPanel {
         add(northContainer, BorderLayout.NORTH);
 
         // Table Card
-        JPanel tableCard = AppTheme.createCardPanel();
+        JPanel tableCard = AppTheme.createCardPanel(new Insets(14, 14, 14, 14));
         tableCard.setLayout(new BorderLayout());
 
         String[] columns = {"ID Pelanggan", "Nama Lengkap Penyewa", "Nomor Handphone / WhatsApp"};
@@ -88,7 +87,7 @@ public class PelangganPanel extends JPanel {
         AppTheme.setColumnWidths(table, 140, 320, 260);
 
         JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createLineBorder(AppTheme.BORDER_COLOR));
+        scroll.setBorder(BorderFactory.createLineBorder(new Color(220, 229, 240)));
         scroll.getViewport().setBackground(Color.WHITE);
         tableCard.add(scroll, BorderLayout.CENTER);
 
@@ -96,7 +95,7 @@ public class PelangganPanel extends JPanel {
         refreshTable();
     }
 
-    public void refreshTable() {
+    public final void refreshTable() {
         tableModel.setRowCount(0);
         String search = txtSearch.getText().trim().toLowerCase();
 
@@ -118,29 +117,32 @@ public class PelangganPanel extends JPanel {
 
     private void showTambahDialog() {
         JDialog dlg = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), "Tambah Pelanggan Baru", true);
-        dlg.setLayout(new BorderLayout(16, 16));
-        dlg.setSize(420, 300);
+        dlg.setLayout(new BorderLayout());
+        dlg.setSize(440, 270);
+        dlg.setResizable(false);
         dlg.setLocationRelativeTo(this);
         dlg.getContentPane().setBackground(Color.WHITE);
 
-        JPanel form = new JPanel(new GridLayout(3, 2, 12, 14));
-        form.setBorder(new EmptyBorder(24, 24, 10, 24));
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setBorder(new EmptyBorder(20, 24, 16, 24));
         form.setBackground(Color.WHITE);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.insets = new Insets(6, 0, 6, 12);
+        gbc.anchor = GridBagConstraints.WEST;
 
-        JTextField txtId = AppTheme.createStyledTextField(15);
+        JTextField txtId = AppTheme.createStyledTextField(16);
         txtId.setText("PLG-0" + (manager.getDaftarPelanggan().size() + 1));
-        JTextField txtNama = AppTheme.createStyledTextField(15);
-        JTextField txtHP = AppTheme.createStyledTextField(15);
+        JTextField txtNama = AppTheme.createStyledTextField(16);
+        JTextField txtHP = AppTheme.createStyledTextField(16);
 
-        form.add(createFormLabel("ID Pelanggan:"));
-        form.add(txtId);
-        form.add(createFormLabel("Nama Lengkap:"));
-        form.add(txtNama);
-        form.add(createFormLabel("Nomor Handphone:"));
-        form.add(txtHP);
+        addFormRow(form, gbc, 0, AppTheme.createFormLabel("ID Pelanggan:"), txtId);
+        addFormRow(form, gbc, 1, AppTheme.createFormLabel("Nama Lengkap:"), txtNama);
+        addFormRow(form, gbc, 2, AppTheme.createFormLabel("Nomor Handphone:"), txtHP);
 
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 14));
-        btnPanel.setBackground(Color.WHITE);
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 12));
+        btnPanel.setBackground(new Color(248, 250, 252));
+        btnPanel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_COLOR));
         JButton btnBatal = AppTheme.createOutlineButton("Batal", AppTheme.BORDER_COLOR, AppTheme.TEXT_PRIMARY);
         JButton btnSimpan = AppTheme.createButton("Simpan Pelanggan", AppTheme.PRIMARY, Color.WHITE);
 
@@ -155,7 +157,7 @@ public class PelangganPanel extends JPanel {
                 JOptionPane.showMessageDialog(dlg, "Pelanggan berhasil didaftarkan!", "Sukses", JOptionPane.INFORMATION_MESSAGE);
                 dlg.dispose();
                 refreshTable();
-            } catch (Exception ex) {
+            } catch (IllegalArgumentException ex) {
                 JOptionPane.showMessageDialog(dlg, ex.getMessage(), "Kesalahan", JOptionPane.ERROR_MESSAGE);
             }
         });
@@ -179,32 +181,36 @@ public class PelangganPanel extends JPanel {
         Pelanggan p = manager.cariPelanggan(id);
 
         JDialog dlg = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), "Edit Data Pelanggan - " + id, true);
-        dlg.setLayout(new BorderLayout(16, 16));
-        dlg.setSize(420, 290);
+        dlg.setLayout(new BorderLayout());
+        dlg.setSize(440, 270);
+        dlg.setResizable(false);
         dlg.setLocationRelativeTo(this);
         dlg.getContentPane().setBackground(Color.WHITE);
 
-        JPanel form = new JPanel(new GridLayout(3, 2, 12, 14));
-        form.setBorder(new EmptyBorder(24, 24, 10, 24));
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setBorder(new EmptyBorder(20, 24, 16, 24));
         form.setBackground(Color.WHITE);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.insets = new Insets(6, 0, 6, 12);
+        gbc.anchor = GridBagConstraints.WEST;
 
-        JTextField txtNama = AppTheme.createStyledTextField(15);
+        JTextField txtNama = AppTheme.createStyledTextField(16);
         txtNama.setText(p.getNama());
-        JTextField txtHP = AppTheme.createStyledTextField(15);
+        JTextField txtHP = AppTheme.createStyledTextField(16);
         txtHP.setText(p.getNoHP());
 
-        form.add(createFormLabel("ID Pelanggan:"));
         JLabel lblIdVal = new JLabel(p.getIdPelanggan());
         lblIdVal.setFont(AppTheme.FONT_BOLD);
         lblIdVal.setForeground(AppTheme.PRIMARY_DARK);
-        form.add(lblIdVal);
-        form.add(createFormLabel("Nama Lengkap:"));
-        form.add(txtNama);
-        form.add(createFormLabel("Nomor Handphone:"));
-        form.add(txtHP);
 
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 14));
-        btnPanel.setBackground(Color.WHITE);
+        addFormRow(form, gbc, 0, AppTheme.createFormLabel("ID Pelanggan:"), lblIdVal);
+        addFormRow(form, gbc, 1, AppTheme.createFormLabel("Nama Lengkap:"), txtNama);
+        addFormRow(form, gbc, 2, AppTheme.createFormLabel("Nomor Handphone:"), txtHP);
+
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 12));
+        btnPanel.setBackground(new Color(248, 250, 252));
+        btnPanel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_COLOR));
         JButton btnBatal = AppTheme.createOutlineButton("Batal", AppTheme.BORDER_COLOR, AppTheme.TEXT_PRIMARY);
         JButton btnSimpan = AppTheme.createButton("Simpan Perubahan", AppTheme.PRIMARY, Color.WHITE);
 
@@ -220,7 +226,7 @@ public class PelangganPanel extends JPanel {
                 JOptionPane.showMessageDialog(dlg, "Data pelanggan berhasil diperbarui!", "Sukses", JOptionPane.INFORMATION_MESSAGE);
                 dlg.dispose();
                 refreshTable();
-            } catch (Exception ex) {
+            } catch (IllegalArgumentException ex) {
                 JOptionPane.showMessageDialog(dlg, ex.getMessage(), "Kesalahan", JOptionPane.ERROR_MESSAGE);
             }
         });
@@ -233,11 +239,15 @@ public class PelangganPanel extends JPanel {
         dlg.setVisible(true);
     }
 
-    private JLabel createFormLabel(String text) {
-        JLabel lbl = new JLabel(text);
-        lbl.setFont(AppTheme.FONT_BOLD);
-        lbl.setForeground(AppTheme.TEXT_PRIMARY);
-        return lbl;
+    private void addFormRow(JPanel form, GridBagConstraints gbc, int row, JComponent label, JComponent field) {
+        gbc.gridx = 0;
+        gbc.gridy = row;
+        gbc.weightx = 0.0;
+        form.add(label, gbc);
+
+        gbc.gridx = 1;
+        gbc.weightx = 1.0;
+        form.add(field, gbc);
     }
 
     private void prosesHapus() {
@@ -258,7 +268,7 @@ public class PelangganPanel extends JPanel {
                 manager.hapusPelanggan(id);
                 JOptionPane.showMessageDialog(this, "Pelanggan berhasil dihapus.", "Sukses", JOptionPane.INFORMATION_MESSAGE);
                 refreshTable();
-            } catch (Exception ex) {
+            } catch (IllegalArgumentException | IllegalStateException ex) {
                 JOptionPane.showMessageDialog(this, ex.getMessage(), "Gagal Menghapus", JOptionPane.ERROR_MESSAGE);
             }
         }

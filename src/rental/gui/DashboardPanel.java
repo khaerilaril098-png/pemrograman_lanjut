@@ -1,16 +1,20 @@
 package rental.gui;
 
+import rental.config.AppConfig;
 import rental.model.TransaksiRental;
 import rental.service.RentalManager;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.function.Consumer;
 
 public class DashboardPanel extends JPanel {
     private final RentalManager manager;
+    private final Consumer<String> onNavigate;
     private final JLabel lblTotalKendaraan = new JLabel("0");
     private final JLabel lblTersedia = new JLabel("0");
     private final JLabel lblDisewa = new JLabel("0");
@@ -22,7 +26,12 @@ public class DashboardPanel extends JPanel {
     private final JTable recentTable;
 
     public DashboardPanel(RentalManager manager) {
+        this(manager, null);
+    }
+
+    public DashboardPanel(RentalManager manager, Consumer<String> onNavigate) {
         this.manager = manager;
+        this.onNavigate = onNavigate;
         setLayout(new BorderLayout(16, 16));
         setBackground(AppTheme.BG_LIGHT);
         setBorder(new EmptyBorder(20, 24, 24, 24));
@@ -35,13 +44,49 @@ public class DashboardPanel extends JPanel {
         title.setFont(AppTheme.FONT_TITLE);
         title.setForeground(AppTheme.PRIMARY_DARK);
 
-        JLabel subtitle = new JLabel("Jl. Sungai Saddang Baru Makassar - Monitor kendaraan dan transaksi rental secara langsung");
+        JLabel subtitle = new JLabel(AppConfig.getAppAddress() + " - Monitor kendaraan dan transaksi rental secara langsung");
         subtitle.setFont(AppTheme.FONT_BODY);
         subtitle.setForeground(AppTheme.TEXT_MUTED);
 
         headerPanel.add(title, BorderLayout.NORTH);
         headerPanel.add(subtitle, BorderLayout.SOUTH);
-        add(headerPanel, BorderLayout.NORTH);
+
+        // Quick Flow Action Bar
+        AppTheme.RoundedPanel flowBar = new AppTheme.RoundedPanel(
+                new FlowLayout(FlowLayout.LEFT, 10, 0),
+                14,
+                Color.WHITE,
+                AppTheme.BORDER_COLOR
+        );
+        flowBar.setBorder(new EmptyBorder(12, 16, 12, 16));
+
+        JLabel lblAlur = AppTheme.createFormLabel("Alur Cepat:");
+        lblAlur.setForeground(AppTheme.PRIMARY_DARK);
+        flowBar.add(lblAlur);
+
+        JButton btnSewaBaru = AppTheme.createButton("1. Buat Sewa Baru (Buka Kasir)", AppTheme.PRIMARY, Color.WHITE);
+        JButton btnPengembalian = AppTheme.createButton("2. Proses Pengembalian", AppTheme.SUCCESS, Color.WHITE);
+        JButton btnKelolaArmada = AppTheme.createOutlineButton("+ Kelola Armada Kendaraan", AppTheme.PRIMARY, AppTheme.PRIMARY_DARK);
+
+        if (onNavigate != null) {
+            btnSewaBaru.addActionListener(e -> onNavigate.accept("KASIR"));
+            btnPengembalian.addActionListener(e -> onNavigate.accept("TRANSAKSI"));
+            btnKelolaArmada.addActionListener(e -> onNavigate.accept("KENDARAAN"));
+        } else {
+            btnSewaBaru.setEnabled(false);
+            btnPengembalian.setEnabled(false);
+            btnKelolaArmada.setEnabled(false);
+        }
+
+        flowBar.add(btnSewaBaru);
+        flowBar.add(btnPengembalian);
+        flowBar.add(btnKelolaArmada);
+
+        JPanel northContainer = new JPanel(new BorderLayout(0, 14));
+        northContainer.setBackground(AppTheme.BG_LIGHT);
+        northContainer.add(headerPanel, BorderLayout.NORTH);
+        northContainer.add(flowBar, BorderLayout.SOUTH);
+        add(northContainer, BorderLayout.NORTH);
 
         // Center Content: Cards + Recent Table
         JPanel centerPanel = new JPanel(new BorderLayout(0, 18));
@@ -51,17 +96,17 @@ public class DashboardPanel extends JPanel {
         JPanel statsContainer = new JPanel(new GridLayout(2, 3, 16, 16));
         statsContainer.setBackground(AppTheme.BG_LIGHT);
 
-        statsContainer.add(createStatCard("TOTAL KENDARAAN", lblTotalKendaraan, "Mobil & Motor Terdaftar", AppTheme.PRIMARY));
-        statsContainer.add(createStatCard("KENDARAAN TERSEDIA", lblTersedia, "Siap disewa kapan saja", AppTheme.SUCCESS));
-        statsContainer.add(createStatCard("SEDANG DISEWA", lblDisewa, "Dalam pemakaian penyewa", AppTheme.WARNING));
-        statsContainer.add(createStatCard("PELANGGAN TERDAFTAR", lblTotalPelanggan, "Data kontak pelanggan aktif", AppTheme.PRIMARY_DARK));
-        statsContainer.add(createStatCard("TRANSAKSI BERJALAN", lblTransaksiAktif, "Sewa yang belum kembali", AppTheme.ACCENT_BLUE));
-        statsContainer.add(createStatCard("TOTAL NILAI SEWA", lblPendapatan, "Akumulasi seluruh transaksi", AppTheme.PRIMARY_DARK));
+        statsContainer.add(createStatCard("TOTAL KENDARAAN", lblTotalKendaraan, "Mobil & Motor Terdaftar", AppTheme.PRIMARY, "KENDARAAN"));
+        statsContainer.add(createStatCard("KENDARAAN TERSEDIA", lblTersedia, "Siap disewa kapan saja", AppTheme.SUCCESS, "KENDARAAN"));
+        statsContainer.add(createStatCard("KENDARAAN DIGUNAKAN", lblDisewa, "Dalam pemakaian penyewa", AppTheme.WARNING, "KENDARAAN"));
+        statsContainer.add(createStatCard("PELANGGAN TERDAFTAR", lblTotalPelanggan, "Data kontak pelanggan aktif", AppTheme.PRIMARY_DARK, "PELANGGAN"));
+        statsContainer.add(createStatCard("TRANSAKSI BERJALAN", lblTransaksiAktif, "Sewa yang belum kembali", AppTheme.ACCENT_BLUE, "TRANSAKSI"));
+        statsContainer.add(createStatCard("TOTAL NILAI SEWA", lblPendapatan, "Akumulasi seluruh transaksi", AppTheme.PRIMARY_DARK, "TRANSAKSI"));
 
         centerPanel.add(statsContainer, BorderLayout.NORTH);
 
         // Recent Table Section
-        JPanel tableCard = AppTheme.createCardPanel();
+        JPanel tableCard = AppTheme.createCardPanel(new Insets(16, 18, 16, 18));
         tableCard.setLayout(new BorderLayout(0, 12));
 
         JLabel tblTitle = new JLabel("Daftar Transaksi Rental Terkini");
@@ -76,26 +121,13 @@ public class DashboardPanel extends JPanel {
         };
         recentTable = new JTable(recentModel);
         AppTheme.styleTable(recentTable);
-        AppTheme.setColumnWidths(recentTable, 80, 150, 230, 105, 115, 80, 125, 95);
+        AppTheme.setColumnWidths(recentTable, 80, 150, 230, 105, 115, 80, 125, 105);
 
-        // Renderer kolom Status agar berwarna tegas dan bergaris tepi utuh
-        recentTable.getColumnModel().getColumn(7).setCellRenderer(new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable t, Object val, boolean isSel, boolean hasFoc, int r, int c) {
-                JLabel lbl = (JLabel) super.getTableCellRendererComponent(t, val, isSel, hasFoc, r, c);
-                lbl.setOpaque(true);
-                lbl.setHorizontalAlignment(SwingConstants.CENTER);
-                lbl.setFont(AppTheme.FONT_BOLD);
-                lbl.setBackground(isSel ? AppTheme.PRIMARY_LIGHT : (r % 2 == 0 ? Color.WHITE : new Color(245, 249, 255)));
-                String s = val != null ? val.toString() : "";
-                lbl.setForeground("AKTIF".equalsIgnoreCase(s) ? AppTheme.WARNING : AppTheme.SUCCESS);
-                lbl.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, new Color(210, 222, 238)));
-                return lbl;
-            }
-        });
+        // Renderer kolom Status berbentuk Pill kapsul membulat
+        recentTable.getColumnModel().getColumn(7).setCellRenderer(AppTheme.createStatusPillRenderer());
 
         JScrollPane scroll = new JScrollPane(recentTable);
-        scroll.setBorder(BorderFactory.createLineBorder(AppTheme.BORDER_COLOR));
+        scroll.setBorder(BorderFactory.createLineBorder(new Color(220, 229, 240)));
         scroll.getViewport().setBackground(Color.WHITE);
         tableCard.add(scroll, BorderLayout.CENTER);
 
@@ -105,18 +137,25 @@ public class DashboardPanel extends JPanel {
         refreshData();
     }
 
-    private JPanel createStatCard(String title, JLabel valueLabel, String subtitle, Color accentColor) {
-        JPanel card = AppTheme.createCardPanel();
-        card.setLayout(new BorderLayout(0, 6));
+    private JPanel createStatCard(String title, JLabel valueLabel, String subtitle, Color accentColor, String targetCard) {
+        Color stripeColor = accentColor != null ? accentColor : AppTheme.PRIMARY;
+        AppTheme.RoundedPanel card = new AppTheme.RoundedPanel(new BorderLayout(0, 6), 16, Color.WHITE, AppTheme.BORDER_COLOR);
+        card.setTopStripeColor(stripeColor);
+        card.setBorder(new EmptyBorder(14, 18, 14, 18));
 
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(AppTheme.BORDER_COLOR, 1),
-                BorderFactory.createEmptyBorder(14, 18, 14, 18)
-        ));
+        if (onNavigate != null && targetCard != null) {
+            card.setCursor(new Cursor(Cursor.HAND_CURSOR));
+            card.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    onNavigate.accept(targetCard);
+                }
+            });
+        }
 
         JLabel lblTitle = new JLabel(title);
         lblTitle.setFont(AppTheme.FONT_SMALL_BOLD);
-        lblTitle.setForeground(AppTheme.PRIMARY_DARK);
+        lblTitle.setForeground(stripeColor);
 
         valueLabel.setFont(new Font("Segoe UI", Font.BOLD, 24));
         valueLabel.setForeground(AppTheme.TEXT_PRIMARY);
@@ -131,7 +170,7 @@ public class DashboardPanel extends JPanel {
         return card;
     }
 
-    public void refreshData() {
+    public final void refreshData() {
         int totalKendaraan = manager.getDaftarKendaraan().size();
         int disewa = manager.hitungKendaraanDisewa();
         int tersedia = totalKendaraan - disewa;

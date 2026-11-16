@@ -1,3 +1,9 @@
 *.class
 bin/
 oracleJdk-27/
+.vscode/
+.env
+uploads/
+
+
+

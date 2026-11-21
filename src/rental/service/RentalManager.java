@@ -19,8 +19,8 @@ public class RentalManager {
                 throw new IllegalArgumentException("Nomor plat kendaraan sudah terdaftar!");
             }
         }
-        daftarKendaraan.add(k);
         DatabaseHelper.saveKendaraan(k);
+        daftarKendaraan.add(k);
     }
 
     public void updateKendaraan(Kendaraan k) {
@@ -33,8 +33,8 @@ public class RentalManager {
                 throw new IllegalArgumentException("ID Pelanggan sudah terdaftar!");
             }
         }
-        daftarPelanggan.add(p);
         DatabaseHelper.savePelanggan(p);
+        daftarPelanggan.add(p);
     }
 
     public void updatePelanggan(Pelanggan p) {
@@ -53,10 +53,14 @@ public class RentalManager {
 
         TransaksiRental trx = new TransaksiRental(idTrx, p, k, LocalDate.now(), lamaSewa);
         trx.mulaiRental();
-        daftarTransaksi.add(trx);
-
-        DatabaseHelper.saveTransaksi(trx);
-        return trx;
+        try {
+            DatabaseHelper.saveTransaksi(trx);
+            daftarTransaksi.add(trx);
+            return trx;
+        } catch (RuntimeException e) {
+            k.tandaiTersedia();
+            throw e;
+        }
     }
 
     public void updateTransaksi(TransaksiRental t) {
@@ -64,11 +68,26 @@ public class RentalManager {
     }
 
     public void prosesPengembalian(String idTrx) {
+        prosesPengembalian(idTrx, LocalDate.now(), -1L);
+    }
+
+    public void prosesPengembalian(String idTrx, LocalDate tanggalKembali, long denda) {
+        LocalDate tglKembaliEfektif = (tanggalKembali != null) ? tanggalKembali : LocalDate.now();
         for (TransaksiRental t : daftarTransaksi) {
             if (t.getIdTransaksi().equalsIgnoreCase(idTrx)) {
-                t.prosesPengembalian();
-                DatabaseHelper.saveTransaksi(t);
-                return;
+                LocalDate prevTglKembali = t.getTanggalKembaliAktual();
+                long prevDenda = t.getDenda();
+                long finalDenda = (denda < 0)
+                        ? t.hitungOtomatisDendaKeterlambatan(tglKembaliEfektif)
+                        : denda;
+                t.prosesPengembalian(tglKembaliEfektif, finalDenda);
+                try {
+                    DatabaseHelper.saveTransaksi(t);
+                    return;
+                } catch (RuntimeException e) {
+                    t.muatStatusDariDb("AKTIF", prevTglKembali, prevDenda);
+                    throw e;
+                }
             }
         }
         throw new IllegalArgumentException("Transaksi tidak ditemukan.");
@@ -98,8 +117,8 @@ public class RentalManager {
                 throw new IllegalStateException("Kendaraan masih tercatat dalam riwayat transaksi.");
             }
         }
-        daftarKendaraan.remove(kendaraan);
         DatabaseHelper.deleteKendaraan(noPlat);
+        daftarKendaraan.remove(kendaraan);
     }
 
     public void hapusPelanggan(String idPelanggan) {
@@ -109,8 +128,8 @@ public class RentalManager {
                 throw new IllegalStateException("Pelanggan masih tercatat dalam riwayat transaksi.");
             }
         }
-        daftarPelanggan.remove(pelanggan);
         DatabaseHelper.deletePelanggan(idPelanggan);
+        daftarPelanggan.remove(pelanggan);
     }
 
     public TransaksiRental cariTransaksi(String idTransaksi) {
@@ -127,8 +146,8 @@ public class RentalManager {
         if (!"SELESAI".equals(transaksi.getStatus())) {
             throw new IllegalStateException("Transaksi aktif tidak dapat dihapus. Proses pengembalian terlebih dahulu.");
         }
-        daftarTransaksi.remove(transaksi);
         DatabaseHelper.deleteTransaksi(idTransaksi);
+        daftarTransaksi.remove(transaksi);
     }
 
     public boolean loadFromDatabaseIfAvailable() {

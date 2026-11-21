@@ -9,6 +9,8 @@ import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 
 public class LoginFrame extends JFrame {
     private final RentalManager manager;
@@ -18,9 +20,8 @@ public class LoginFrame extends JFrame {
     public LoginFrame(RentalManager manager) {
         this.manager = manager;
 
-        setTitle("Login Administrator - Rental Bormmm Makassar");
+        setTitle("Login - Rental Bormmm");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        // Ukuran sama dengan Dashboard (MainFrame)
         setSize(1180, 740);
         setMinimumSize(new Dimension(1024, 650));
         setLocationRelativeTo(null);
@@ -28,13 +29,17 @@ public class LoginFrame extends JFrame {
         JPanel rootPanel = new JPanel(new BorderLayout());
         rootPanel.setBackground(AppTheme.BG_LIGHT);
 
-        // Bagian Atas: Header Nama Rental & Tempatnya
         rootPanel.add(createTopBrandHeader(), BorderLayout.NORTH);
-
-        // Bagian Tengah: Kartu Login Admin tepat di tengah layar
         rootPanel.add(createCenterLoginCard(), BorderLayout.CENTER);
 
         setContentPane(rootPanel);
+
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowOpened(WindowEvent e) {
+                txtUsername.requestFocusInWindow();
+            }
+        });
     }
 
     private JPanel createTopBrandHeader() {
@@ -66,64 +71,40 @@ public class LoginFrame extends JFrame {
     private JPanel createCenterLoginCard() {
         JPanel centerWrapper = new JPanel(new GridBagLayout());
         centerWrapper.setBackground(AppTheme.BG_LIGHT);
-        centerWrapper.setBorder(new EmptyBorder(20, 20, 20, 20));
+        centerWrapper.setBorder(new EmptyBorder(24, 24, 24, 24));
 
-        // Kartu Putih Form Login di Tengah (Membulat)
         AppTheme.RoundedPanel card = new AppTheme.RoundedPanel(18, Color.WHITE, AppTheme.BORDER_COLOR);
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setTopStripeColor(AppTheme.PRIMARY);
-        card.setPreferredSize(new Dimension(480, 535));
-        card.setBorder(new EmptyBorder(32, 42, 32, 42));
+        card.setBorder(new EmptyBorder(36, 40, 36, 40));
 
         JLabel lblTitle = new JLabel("Login Administrator");
         lblTitle.setFont(new Font("Segoe UI", Font.BOLD, 24));
         lblTitle.setForeground(AppTheme.PRIMARY_DARK);
         lblTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblSubtitle = new JLabel("Masukkan password admin untuk mengakses dashboard & kasir");
+        JLabel lblSubtitle = new JLabel("Masuk dengan akun administrator Anda");
         lblSubtitle.setFont(AppTheme.FONT_BODY);
         lblSubtitle.setForeground(AppTheme.TEXT_MUTED);
         lblSubtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         card.add(lblTitle);
-        card.add(Box.createVerticalStrut(4));
+        card.add(Box.createVerticalStrut(6));
         card.add(lblSubtitle);
-        card.add(Box.createVerticalStrut(18));
-
-        // Indikator Status Database
-        boolean dbConnected = DatabaseHelper.checkConnection();
-        AppTheme.RoundedPanel dbPanel = new AppTheme.RoundedPanel(
-                new BorderLayout(),
-                10,
-                dbConnected ? new Color(236, 253, 245) : new Color(254, 243, 199),
-                dbConnected ? new Color(16, 185, 129) : new Color(245, 158, 11)
-        );
-        dbPanel.setBorder(new EmptyBorder(8, 12, 8, 12));
-        dbPanel.setMaximumSize(new Dimension(400, 38));
-        dbPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JLabel lblDb = new JLabel(dbConnected
-                ? "Status Database: MySQL Terhubung (Port " + DatabaseHelper.getActivePort() + ")"
-                : "Status Database: Mode Memori Lokal (Offline)");
-        lblDb.setFont(AppTheme.FONT_SMALL_BOLD);
-        lblDb.setForeground(dbConnected ? new Color(6, 95, 70) : new Color(146, 64, 14));
-        dbPanel.add(lblDb, BorderLayout.CENTER);
-
-        card.add(dbPanel);
-        card.add(Box.createVerticalStrut(20));
+        card.add(Box.createVerticalStrut(24));
 
         // Field Username
-        JLabel lblUser = new JLabel("Username Admin");
+        JLabel lblUser = new JLabel("Username");
         lblUser.setFont(AppTheme.FONT_BOLD);
         lblUser.setForeground(AppTheme.TEXT_PRIMARY);
         lblUser.setAlignmentX(Component.LEFT_ALIGNMENT);
         card.add(lblUser);
-        card.add(Box.createVerticalStrut(8));
+        card.add(Box.createVerticalStrut(6));
 
         AppTheme.styleTextInput(txtUsername);
         txtUsername.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-        txtUsername.setMaximumSize(new Dimension(400, 42));
-        txtUsername.setPreferredSize(new Dimension(396, 42));
+        txtUsername.setMaximumSize(new Dimension(360, 42));
+        txtUsername.setPreferredSize(new Dimension(360, 42));
         txtUsername.setAlignmentX(Component.LEFT_ALIGNMENT);
         card.add(txtUsername);
 
@@ -135,12 +116,12 @@ public class LoginFrame extends JFrame {
         lblPass.setForeground(AppTheme.TEXT_PRIMARY);
         lblPass.setAlignmentX(Component.LEFT_ALIGNMENT);
         card.add(lblPass);
-        card.add(Box.createVerticalStrut(8));
+        card.add(Box.createVerticalStrut(6));
 
         AppTheme.stylePasswordField(txtPassword);
         txtPassword.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-        txtPassword.setMaximumSize(new Dimension(400, 42));
-        txtPassword.setPreferredSize(new Dimension(396, 42));
+        txtPassword.setMaximumSize(new Dimension(360, 42));
+        txtPassword.setPreferredSize(new Dimension(360, 42));
         txtPassword.setAlignmentX(Component.LEFT_ALIGNMENT);
         card.add(txtPassword);
 
@@ -148,10 +129,11 @@ public class LoginFrame extends JFrame {
 
         // Checkbox Tampilkan Password
         JCheckBox chkShow = new JCheckBox("Tampilkan Password");
-        chkShow.setBackground(Color.WHITE);
+        chkShow.setOpaque(false);
         chkShow.setFont(AppTheme.FONT_SMALL);
         chkShow.setForeground(AppTheme.TEXT_MUTED);
         chkShow.setFocusPainted(false);
+        chkShow.setCursor(new Cursor(Cursor.HAND_CURSOR));
         chkShow.setAlignmentX(Component.LEFT_ALIGNMENT);
         char defaultEcho = txtPassword.getEchoChar();
         chkShow.addActionListener(e -> {
@@ -163,38 +145,16 @@ public class LoginFrame extends JFrame {
         });
         card.add(chkShow);
 
-        card.add(Box.createVerticalStrut(20));
+        card.add(Box.createVerticalStrut(24));
 
-        // Tombol Masuk (Biru Kontras Tinggi)
-        JButton btnLogin = AppTheme.createButton("MASUK KE DASHBOARD", AppTheme.PRIMARY, Color.WHITE);
+        // Tombol Masuk
+        JButton btnLogin = AppTheme.createButton("Masuk", AppTheme.PRIMARY, Color.WHITE);
         btnLogin.setFont(new Font("Segoe UI", Font.BOLD, 14));
-        btnLogin.setMaximumSize(new Dimension(400, 46));
-        btnLogin.setPreferredSize(new Dimension(396, 46));
+        btnLogin.setMaximumSize(new Dimension(360, 44));
+        btnLogin.setPreferredSize(new Dimension(360, 44));
         btnLogin.setAlignmentX(Component.LEFT_ALIGNMENT);
         btnLogin.addActionListener(e -> prosesLogin());
         card.add(btnLogin);
-
-        card.add(Box.createVerticalStrut(20));
-
-        // Kotak Info Kredensial Default (Lebar penuh agar tidak terpotong)
-        AppTheme.RoundedPanel infoBox = new AppTheme.RoundedPanel(
-                new BorderLayout(),
-                10,
-                AppTheme.PRIMARY_LIGHT,
-                new Color(144, 202, 249)
-        );
-        infoBox.setBorder(new EmptyBorder(10, 14, 10, 14));
-        infoBox.setMaximumSize(new Dimension(400, 42));
-        infoBox.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JLabel lblHint = new JLabel(
-                "Akun Default:   Username: " + AppConfig.getDefaultAdminUser()
-                        + "   |   Password: " + AppConfig.getDefaultAdminPass(),
-                SwingConstants.CENTER);
-        lblHint.setFont(AppTheme.FONT_SMALL_BOLD);
-        lblHint.setForeground(AppTheme.PRIMARY_DARK);
-        infoBox.add(lblHint, BorderLayout.CENTER);
-        card.add(infoBox);
 
         // Pintasan tombol Enter
         KeyAdapter enterKey = new KeyAdapter() {
@@ -241,8 +201,7 @@ public class LoginFrame extends JFrame {
             });
         } else {
             JOptionPane.showMessageDialog(this,
-                    "Username atau Password salah!\nGunakan default: "
-                            + AppConfig.getDefaultAdminUser() + " / " + AppConfig.getDefaultAdminPass(),
+                    "Username atau Password salah! Silakan periksa kembali kredensial Anda.",
                     "Login Gagal",
                     JOptionPane.ERROR_MESSAGE);
         }

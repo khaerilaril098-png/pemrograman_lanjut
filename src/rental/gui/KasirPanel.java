@@ -10,6 +10,8 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.time.LocalDate;
@@ -26,30 +28,56 @@ public class KasirPanel extends JPanel {
     private final JComboBox<String> cbFilterJenis;
     private final JCheckBox chkHanyaTersedia;
     private final JLabel lblTersediaBadge = AppTheme.createPillLabel("0 Unit Tersedia", new Color(209, 250, 229), new Color(6, 95, 70));
-    private final JPanel catalogGrid = new JPanel(new GridLayout(0, 2, 14, 14));
+    private final JPanel catalogGrid = new JPanel(new GridLayout(0, 2, 12, 12));
+    private int currentCatalogCols = 2;
 
     // Checkout / Kasir state
     private Kendaraan selectedKendaraan;
     private final JLabel lblNextTrxId = AppTheme.createPillLabel("TRX-01", AppTheme.PRIMARY_LIGHT, AppTheme.PRIMARY);
     private final JLabel lblSelectedPhoto = new JLabel();
     private final JLabel lblSelectedMerk = new JLabel("Belum ada unit dipilih");
-    private final JLabel lblSelectedDetail = new JLabel("Pilih kendaraan tersedia di katalog");
+    private final JLabel lblSelectedDetail = new JLabel("Pilih unit tersedia dari katalog");
     private final JLabel lblSelectedTarif = new JLabel("-");
 
     private final JRadioButton rbTerdaftar = new JRadioButton("Pelanggan Terdaftar", true);
     private final JRadioButton rbBaru = new JRadioButton("Pelanggan Baru");
-    private final CardLayout customerCardLayout = new CardLayout();
+    private final CardLayout customerCardLayout = new CardLayout() {
+        @Override
+        public Dimension preferredLayoutSize(Container parent) {
+            Dimension d = visibleCardSize(parent, true);
+            return d != null ? d : super.preferredLayoutSize(parent);
+        }
+
+        @Override
+        public Dimension minimumLayoutSize(Container parent) {
+            Dimension d = visibleCardSize(parent, false);
+            return d != null ? d : super.minimumLayoutSize(parent);
+        }
+
+        private Dimension visibleCardSize(Container parent, boolean preferred) {
+            for (Component comp : parent.getComponents()) {
+                if (comp.isVisible()) {
+                    Insets insets = parent.getInsets();
+                    Dimension d = preferred ? comp.getPreferredSize() : comp.getMinimumSize();
+                    return new Dimension(d.width + insets.left + insets.right, d.height + insets.top + insets.bottom);
+                }
+            }
+            return null;
+        }
+    };
     private final JPanel customerCardContainer = new JPanel(customerCardLayout);
     private final JComboBox<String> cbPelanggan = new JComboBox<>();
     private final JTextField txtNamaBaru = AppTheme.createStyledTextField(14);
+    private final JTextField txtNikBaru = AppTheme.createStyledTextField(14);
     private final JTextField txtHpBaru = AppTheme.createStyledTextField(14);
-    private final JLabel lblAutoPlgId = new JLabel("ID Otomatis: PLG-01");
+    private final JTextField txtAlamatBaru = AppTheme.createStyledTextField(14);
+    private final JLabel lblAutoPlgId = new JLabel("ID Pelanggan: PLG-01");
 
     private final JTextField txtDurasi = AppTheme.createStyledTextField(4);
     private final JLabel lblTglKembali = new JLabel("-");
     private final JLabel lblTotalBayar = new JLabel("Rp 0");
-    private final JTextField txtUangBayar = AppTheme.createStyledTextField(12);
-    private final JLabel lblKembalian = new JLabel("-");
+    private final JTextField txtUangBayar = AppTheme.createStyledTextField(10);
+    private final JLabel lblKembalian = new JLabel("Kembalian: -");
 
     private final DateTimeFormatter dateFmt = DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.forLanguageTag("id-ID"));
 
@@ -59,76 +87,105 @@ public class KasirPanel extends JPanel {
 
     public KasirPanel(RentalManager manager, Runnable onOpenTransaksi) {
         this.manager = manager;
-        setLayout(new BorderLayout(18, 16));
+        setLayout(new BorderLayout(16, 14));
         setBackground(AppTheme.BG_LIGHT);
-        setBorder(new EmptyBorder(20, 24, 24, 24));
+        setBorder(new EmptyBorder(18, 20, 20, 20));
 
         // ================= KIRI: KATALOG KENDARAAN =================
         JPanel leftPane = new JPanel(new BorderLayout(0, 12));
         leftPane.setBackground(AppTheme.BG_LIGHT);
 
-        // Header + Alur + Badge Unit Tersedia
-        JPanel headerRow = new JPanel(new BorderLayout(10, 0));
+        // Header + Badge Unit Tersedia
+        JPanel headerRow = new JPanel(new BorderLayout(8, 0));
         headerRow.setBackground(AppTheme.BG_LIGHT);
 
-        JPanel titleStack = new JPanel();
-        titleStack.setLayout(new BoxLayout(titleStack, BoxLayout.Y_AXIS));
-        titleStack.setOpaque(false);
-
-        JLabel title = new JLabel("Katalog & Kasir Sewa Kendaraan");
+        JLabel title = new JLabel("Katalog Unit");
         title.setFont(AppTheme.FONT_TITLE);
         title.setForeground(AppTheme.PRIMARY_DARK);
+        headerRow.add(title, BorderLayout.WEST);
 
-        JLabel subtitle = new JLabel("Langkah 1: Pilih unit tersedia di katalog -> lengkapi penyewa & durasi di kanan");
-        subtitle.setFont(AppTheme.FONT_SMALL);
-        subtitle.setForeground(AppTheme.TEXT_MUTED);
-
-        titleStack.add(title);
-        titleStack.add(Box.createVerticalStrut(2));
-        titleStack.add(subtitle);
-        headerRow.add(titleStack, BorderLayout.WEST);
-
-        JPanel headerRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel headerRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         headerRight.setOpaque(false);
         headerRight.add(lblTersediaBadge);
         if (onOpenTransaksi != null) {
-            JButton btnLihatTrx = AppTheme.createOutlineButton("Lihat Transaksi Aktif & Pengembalian ->", AppTheme.PRIMARY, AppTheme.PRIMARY);
+            JButton btnLihatTrx = AppTheme.createOutlineButton("Transaksi", AppTheme.PRIMARY, AppTheme.PRIMARY);
+            btnLihatTrx.setBorder(new EmptyBorder(6, 10, 6, 10));
             btnLihatTrx.addActionListener(e -> onOpenTransaksi.run());
             headerRight.add(btnLihatTrx);
         }
         headerRow.add(headerRight, BorderLayout.EAST);
 
-        // Filter Card
+        // Filter Card (2 baris rapi agar tidak pernah terpotong hingga lebar minimum 1024px)
         JPanel filterCard = AppTheme.createCardPanel(new Insets(10, 14, 10, 14));
-        filterCard.setLayout(new FlowLayout(FlowLayout.LEFT, 10, 4));
+        filterCard.setLayout(new GridBagLayout());
+        GridBagConstraints fgbc = new GridBagConstraints();
+        fgbc.anchor = GridBagConstraints.WEST;
 
-        filterCard.add(AppTheme.createFormLabel("Cari:"));
-        txtSearch = AppTheme.createStyledTextField(13);
+        // Baris 1: Pencarian
+        fgbc.gridx = 0;
+        fgbc.gridy = 0;
+        fgbc.weightx = 0.0;
+        fgbc.fill = GridBagConstraints.NONE;
+        fgbc.insets = new Insets(0, 0, 8, 8);
+        filterCard.add(AppTheme.createFormLabel("Cari:"), fgbc);
+
+        txtSearch = AppTheme.createStyledTextField(12);
+        txtSearch.setMinimumSize(new Dimension(100, 34));
+        txtSearch.setToolTipText("Cari berdasarkan merk atau nomor plat");
         txtSearch.getDocument().addDocumentListener(createSimpleDocListener(this::renderCatalogGrid));
-        filterCard.add(txtSearch);
+        fgbc.gridx = 1;
+        fgbc.gridy = 0;
+        fgbc.gridwidth = 3;
+        fgbc.weightx = 1.0;
+        fgbc.fill = GridBagConstraints.HORIZONTAL;
+        fgbc.insets = new Insets(0, 0, 8, 0);
+        filterCard.add(txtSearch, fgbc);
 
+        // Baris 2: Filter jenis, ketersediaan, & reset
         cbFilterJenis = AppTheme.createStyledComboBox(new String[]{"Semua Jenis", "Mobil", "Motor"});
-        cbFilterJenis.setPreferredSize(new Dimension(122, 34));
+        cbFilterJenis.setPreferredSize(new Dimension(112, 34));
+        cbFilterJenis.setMinimumSize(new Dimension(108, 34));
         cbFilterJenis.addActionListener(e -> renderCatalogGrid());
-        filterCard.add(cbFilterJenis);
+        fgbc.gridx = 0;
+        fgbc.gridy = 1;
+        fgbc.gridwidth = 2;
+        fgbc.weightx = 0.0;
+        fgbc.fill = GridBagConstraints.NONE;
+        fgbc.insets = new Insets(0, 0, 0, 8);
+        filterCard.add(cbFilterJenis, fgbc);
 
-        chkHanyaTersedia = new JCheckBox("Hanya Tersedia");
+        chkHanyaTersedia = new JCheckBox("Tersedia");
         chkHanyaTersedia.setBackground(Color.WHITE);
         chkHanyaTersedia.setFont(AppTheme.FONT_BOLD);
         chkHanyaTersedia.setForeground(AppTheme.TEXT_PRIMARY);
         chkHanyaTersedia.setFocusPainted(false);
+        chkHanyaTersedia.setToolTipText("Tampilkan hanya unit yang tersedia");
         chkHanyaTersedia.addActionListener(e -> renderCatalogGrid());
-        filterCard.add(chkHanyaTersedia);
+        fgbc.gridx = 2;
+        fgbc.gridy = 1;
+        fgbc.gridwidth = 1;
+        fgbc.weightx = 1.0;
+        fgbc.fill = GridBagConstraints.NONE;
+        fgbc.insets = new Insets(0, 0, 0, 8);
+        filterCard.add(chkHanyaTersedia, fgbc);
 
         JButton btnResetFilter = AppTheme.createOutlineButton("Reset", AppTheme.PRIMARY, AppTheme.PRIMARY_DARK);
-        btnResetFilter.setPreferredSize(new Dimension(78, 34));
+        btnResetFilter.setBorder(new EmptyBorder(6, 10, 6, 10));
+        btnResetFilter.setPreferredSize(new Dimension(66, 34));
+        btnResetFilter.setMinimumSize(new Dimension(64, 34));
         btnResetFilter.addActionListener(e -> {
             txtSearch.setText("");
             cbFilterJenis.setSelectedIndex(0);
             chkHanyaTersedia.setSelected(false);
             renderCatalogGrid();
         });
-        filterCard.add(btnResetFilter);
+        fgbc.gridx = 3;
+        fgbc.gridy = 1;
+        fgbc.gridwidth = 1;
+        fgbc.weightx = 0.0;
+        fgbc.anchor = GridBagConstraints.EAST;
+        fgbc.insets = new Insets(0, 0, 0, 0);
+        filterCard.add(btnResetFilter, fgbc);
 
         JPanel leftTop = new JPanel(new BorderLayout(0, 10));
         leftTop.setBackground(AppTheme.BG_LIGHT);
@@ -136,9 +193,9 @@ public class KasirPanel extends JPanel {
         leftTop.add(filterCard, BorderLayout.SOUTH);
         leftPane.add(leftTop, BorderLayout.NORTH);
 
-        // Grid Katalog di dalam JScrollPane
+        // Grid Katalog di dalam JScrollPane (tracks viewport width -> tanpa horizontal scroll)
         catalogGrid.setBackground(AppTheme.BG_LIGHT);
-        JPanel gridAnchor = new JPanel(new BorderLayout());
+        ScrollablePanel gridAnchor = new ScrollablePanel(new BorderLayout());
         gridAnchor.setBackground(AppTheme.BG_LIGHT);
         gridAnchor.setBorder(new EmptyBorder(2, 2, 12, 6));
         gridAnchor.add(catalogGrid, BorderLayout.NORTH);
@@ -147,6 +204,21 @@ public class KasirPanel extends JPanel {
         catalogScroll.setBorder(BorderFactory.createEmptyBorder());
         catalogScroll.getViewport().setBackground(AppTheme.BG_LIGHT);
         catalogScroll.getVerticalScrollBar().setUnitIncrement(18);
+        catalogScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        catalogScroll.getViewport().addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                int availWidth = catalogScroll.getViewport().getWidth() - 8;
+                if (availWidth <= 0) {
+                    return;
+                }
+                int nextCols = Math.max(1, Math.min(4, (availWidth + 12) / 235));
+                if (nextCols != currentCatalogCols) {
+                    currentCatalogCols = nextCols;
+                    renderCatalogGrid();
+                }
+            }
+        });
         leftPane.add(catalogScroll, BorderLayout.CENTER);
 
         add(leftPane, BorderLayout.CENTER);
@@ -161,7 +233,7 @@ public class KasirPanel extends JPanel {
 
         AppTheme.RoundedPanel rightCard = new AppTheme.RoundedPanel(new BorderLayout(), 16, Color.WHITE, AppTheme.BORDER_COLOR);
         rightCard.setBorder(new EmptyBorder(4, 4, 4, 4));
-        rightCard.setPreferredSize(new Dimension(385, 0));
+        rightCard.setPreferredSize(new Dimension(356, 0));
         rightCard.add(rightScroll, BorderLayout.CENTER);
         add(rightCard, BorderLayout.EAST);
 
@@ -169,16 +241,16 @@ public class KasirPanel extends JPanel {
     }
 
     private JPanel createCheckoutPanel() {
-        JPanel panel = new JPanel();
+        ScrollablePanel panel = new ScrollablePanel();
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setBackground(Color.WHITE);
-        panel.setBorder(new EmptyBorder(18, 20, 20, 20));
+        panel.setBorder(new EmptyBorder(16, 18, 18, 18));
 
         // 1. Header Ringkasan + ID Transaksi
         JPanel hdr = new JPanel(new BorderLayout());
         hdr.setBackground(Color.WHITE);
         hdr.setAlignmentX(Component.LEFT_ALIGNMENT);
-        hdr.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+        hdr.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
 
         JLabel lblCheckoutTitle = new JLabel("Ringkasan Sewa");
         lblCheckoutTitle.setFont(AppTheme.FONT_SUBTITLE);
@@ -190,19 +262,19 @@ public class KasirPanel extends JPanel {
         panel.add(Box.createVerticalStrut(12));
 
         // 2. Unit Terpilih Box
-        JLabel lblStep1 = AppTheme.createFormLabel("Langkah 1: Unit Terpilih");
-        lblStep1.setAlignmentX(Component.LEFT_ALIGNMENT);
-        panel.add(lblStep1);
+        JLabel lblUnitHeading = AppTheme.createFormLabel("Unit Terpilih");
+        lblUnitHeading.setAlignmentX(Component.LEFT_ALIGNMENT);
+        panel.add(lblUnitHeading);
         panel.add(Box.createVerticalStrut(6));
 
         AppTheme.RoundedPanel unitBox = new AppTheme.RoundedPanel(new BorderLayout(12, 0), 14, new Color(248, 250, 252), AppTheme.BORDER_COLOR);
         unitBox.setBorder(new EmptyBorder(10, 12, 10, 12));
         unitBox.setAlignmentX(Component.LEFT_ALIGNMENT);
-        unitBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 84));
+        unitBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 92));
 
-        lblSelectedPhoto.setPreferredSize(new Dimension(88, 58));
+        lblSelectedPhoto.setPreferredSize(new Dimension(84, 56));
         lblSelectedPhoto.setHorizontalAlignment(SwingConstants.CENTER);
-        lblSelectedPhoto.setIcon(AppTheme.createPlaceholderIcon(88, 58));
+        lblSelectedPhoto.setIcon(AppTheme.createPlaceholderIcon(84, 56));
 
         JPanel unitInfo = new JPanel();
         unitInfo.setLayout(new BoxLayout(unitInfo, BoxLayout.Y_AXIS));
@@ -227,27 +299,29 @@ public class KasirPanel extends JPanel {
         panel.add(Box.createVerticalStrut(14));
 
         // 3. Data Penyewa (Terdaftar vs Baru)
-        JLabel lblPenyewa = AppTheme.createFormLabel("Langkah 2: Data Penyewa");
+        JLabel lblPenyewa = AppTheme.createFormLabel("Data Penyewa");
         lblPenyewa.setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.add(lblPenyewa);
         panel.add(Box.createVerticalStrut(6));
 
-        JPanel radioRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        JPanel radioRow = new JPanel();
+        radioRow.setLayout(new BoxLayout(radioRow, BoxLayout.X_AXIS));
         radioRow.setBackground(Color.WHITE);
         radioRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        radioRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        radioRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
 
         ButtonGroup bgCustomer = new ButtonGroup();
         bgCustomer.add(rbTerdaftar);
         bgCustomer.add(rbBaru);
         styleRadioButton(rbTerdaftar);
         styleRadioButton(rbBaru);
-        rbTerdaftar.addActionListener(e -> customerCardLayout.show(customerCardContainer, "TERDAFTAR"));
-        rbBaru.addActionListener(e -> customerCardLayout.show(customerCardContainer, "BARU"));
+        rbTerdaftar.addActionListener(e -> switchCustomerCard("TERDAFTAR"));
+        rbBaru.addActionListener(e -> switchCustomerCard("BARU"));
 
         radioRow.add(rbTerdaftar);
         radioRow.add(Box.createHorizontalStrut(14));
         radioRow.add(rbBaru);
+        radioRow.add(Box.createHorizontalGlue());
         panel.add(radioRow);
         panel.add(Box.createVerticalStrut(8));
 
@@ -255,76 +329,69 @@ public class KasirPanel extends JPanel {
         JPanel pTerdaftar = new JPanel(new BorderLayout());
         pTerdaftar.setBackground(Color.WHITE);
         AppTheme.styleComboBox(cbPelanggan);
-        cbPelanggan.setPreferredSize(new Dimension(320, 36));
+        cbPelanggan.setPreferredSize(new Dimension(240, 36));
         pTerdaftar.add(cbPelanggan, BorderLayout.NORTH);
 
         // Card 2: Pelanggan Baru
         AppTheme.RoundedPanel pBaru = new AppTheme.RoundedPanel(14, new Color(248, 250, 252), AppTheme.BORDER_COLOR);
         pBaru.setLayout(new BoxLayout(pBaru, BoxLayout.Y_AXIS));
-        pBaru.setBorder(new EmptyBorder(10, 12, 10, 12));
+        pBaru.setBorder(new EmptyBorder(12, 12, 12, 12));
 
         lblAutoPlgId.setFont(AppTheme.FONT_SMALL_BOLD);
         lblAutoPlgId.setForeground(AppTheme.PRIMARY_DARK);
         lblAutoPlgId.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblNm = AppTheme.createFormLabel("Nama Lengkap:");
-        lblNm.setFont(AppTheme.FONT_SMALL_BOLD);
-        lblNm.setAlignmentX(Component.LEFT_ALIGNMENT);
-        txtNamaBaru.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
-        txtNamaBaru.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JLabel lblHp = AppTheme.createFormLabel("No. Handphone / WA:");
-        lblHp.setFont(AppTheme.FONT_SMALL_BOLD);
-        lblHp.setAlignmentX(Component.LEFT_ALIGNMENT);
-        txtHpBaru.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
-        txtHpBaru.setAlignmentX(Component.LEFT_ALIGNMENT);
-
         pBaru.add(lblAutoPlgId);
-        pBaru.add(Box.createVerticalStrut(6));
-        pBaru.add(lblNm);
-        pBaru.add(Box.createVerticalStrut(4));
-        pBaru.add(txtNamaBaru);
-        pBaru.add(Box.createVerticalStrut(8));
-        pBaru.add(lblHp);
-        pBaru.add(Box.createVerticalStrut(4));
-        pBaru.add(txtHpBaru);
+        addNewCustomerField(pBaru, "Nama Lengkap:", txtNamaBaru);
+        addNewCustomerField(pBaru, "NIK / No. KTP:", txtNikBaru);
+        addNewCustomerField(pBaru, "No. Handphone / WA:", txtHpBaru);
+        addNewCustomerField(pBaru, "Alamat / Domisili:", txtAlamatBaru);
 
         customerCardContainer.setBackground(Color.WHITE);
         customerCardContainer.setAlignmentX(Component.LEFT_ALIGNMENT);
         customerCardContainer.add(pTerdaftar, "TERDAFTAR");
         customerCardContainer.add(pBaru, "BARU");
-        customerCardContainer.setMaximumSize(new Dimension(Integer.MAX_VALUE, 155));
+        customerCardContainer.setMaximumSize(new Dimension(Integer.MAX_VALUE, 340));
         panel.add(customerCardContainer);
         panel.add(Box.createVerticalStrut(14));
 
         // 4. Durasi Sewa
-        JLabel lblDurasiTitle = AppTheme.createFormLabel("Langkah 3: Durasi & Pembayaran");
+        JLabel lblDurasiTitle = AppTheme.createFormLabel("Durasi Sewa");
         lblDurasiTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.add(lblDurasiTitle);
         panel.add(Box.createVerticalStrut(6));
 
-        JPanel durasiRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        JPanel durasiRow = new JPanel();
+        durasiRow.setLayout(new BoxLayout(durasiRow, BoxLayout.X_AXIS));
         durasiRow.setBackground(Color.WHITE);
         durasiRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        durasiRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        durasiRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
 
         JButton btnMinus = createStepperButton("-");
         JButton btnPlus = createStepperButton("+");
         txtDurasi.setText("1");
         txtDurasi.setHorizontalAlignment(SwingConstants.CENTER);
-        txtDurasi.setPreferredSize(new Dimension(56, 34));
+        Dimension durasiFieldDim = new Dimension(48, 34);
+        txtDurasi.setPreferredSize(durasiFieldDim);
+        txtDurasi.setMinimumSize(durasiFieldDim);
+        txtDurasi.setMaximumSize(durasiFieldDim);
 
         btnMinus.addActionListener(e -> adjustDurasi(-1));
         btnPlus.addActionListener(e -> adjustDurasi(1));
         txtDurasi.getDocument().addDocumentListener(createSimpleDocListener(this::updateSummary));
 
         durasiRow.add(btnMinus);
+        durasiRow.add(Box.createHorizontalStrut(4));
         durasiRow.add(txtDurasi);
+        durasiRow.add(Box.createHorizontalStrut(4));
         durasiRow.add(btnPlus);
-        durasiRow.add(Box.createHorizontalStrut(6));
+        durasiRow.add(Box.createHorizontalStrut(10));
         durasiRow.add(createPresetButton("1 Hr", 1));
+        durasiRow.add(Box.createHorizontalStrut(4));
         durasiRow.add(createPresetButton("3 Hr", 3));
+        durasiRow.add(Box.createHorizontalStrut(4));
         durasiRow.add(createPresetButton("7 Hr", 7));
+        durasiRow.add(Box.createHorizontalGlue());
         panel.add(durasiRow);
         panel.add(Box.createVerticalStrut(6));
 
@@ -339,7 +406,7 @@ public class KasirPanel extends JPanel {
         totalBox.setLayout(new BoxLayout(totalBox, BoxLayout.Y_AXIS));
         totalBox.setBorder(new EmptyBorder(12, 14, 12, 14));
         totalBox.setAlignmentX(Component.LEFT_ALIGNMENT);
-        totalBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 150));
+        totalBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 176));
 
         JLabel lblTotCap = new JLabel("TOTAL BIAYA SEWA");
         lblTotCap.setFont(AppTheme.FONT_SMALL_BOLD);
@@ -351,6 +418,7 @@ public class KasirPanel extends JPanel {
         lblTotalBayar.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JPanel payRow = new JPanel(new BorderLayout(8, 0));
+        payRow.setBackground(AppTheme.PRIMARY_LIGHT);
         payRow.setOpaque(false);
         payRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         payRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
@@ -375,25 +443,20 @@ public class KasirPanel extends JPanel {
         totalBox.add(Box.createVerticalStrut(6));
         totalBox.add(lblKembalian);
         panel.add(totalBox);
-        panel.add(Box.createVerticalStrut(14));
+        panel.add(Box.createVerticalStrut(16));
 
         // 6. Tombol Aksi
-        JLabel lblStep4 = AppTheme.createFormLabel("Langkah 4: Konfirmasi & Struk");
-        lblStep4.setAlignmentX(Component.LEFT_ALIGNMENT);
-        panel.add(lblStep4);
-        panel.add(Box.createVerticalStrut(6));
-
         JButton btnProses = AppTheme.createButton("Proses Sewa & Cetak Struk", AppTheme.SUCCESS, Color.WHITE);
         btnProses.setFont(new Font("Segoe UI", Font.BOLD, 14));
         btnProses.setAlignmentX(Component.LEFT_ALIGNMENT);
-        btnProses.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
-        btnProses.setPreferredSize(new Dimension(320, 44));
+        btnProses.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
+        btnProses.setPreferredSize(new Dimension(260, 42));
         btnProses.addActionListener(e -> prosesCheckout());
 
         JButton btnReset = AppTheme.createOutlineButton("Reset Pilihan", AppTheme.BORDER_COLOR, AppTheme.TEXT_PRIMARY);
         btnReset.setAlignmentX(Component.LEFT_ALIGNMENT);
         btnReset.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
-        btnReset.setPreferredSize(new Dimension(320, 36));
+        btnReset.setPreferredSize(new Dimension(260, 36));
         btnReset.addActionListener(e -> resetCheckoutForm());
 
         panel.add(btnProses);
@@ -410,7 +473,7 @@ public class KasirPanel extends JPanel {
         }
 
         lblNextTrxId.setText(manager.generateNextTransaksiId());
-        lblAutoPlgId.setText("ID Otomatis: " + manager.generateNextPelangganId());
+        lblAutoPlgId.setText("ID Pelanggan: " + manager.generateNextPelangganId());
 
         // Refresh dropdown pelanggan
         Object prevSelected = cbPelanggan.getSelectedItem();
@@ -430,7 +493,7 @@ public class KasirPanel extends JPanel {
     private void renderCatalogGrid() {
         catalogGrid.removeAll();
 
-        String search = txtSearch.getText().trim().toLowerCase();
+        String search = txtSearch.getText().trim().toLowerCase(Locale.ROOT);
         String jenisFilter = (String) cbFilterJenis.getSelectedItem();
         boolean onlyAvail = chkHanyaTersedia.isSelected();
 
@@ -442,8 +505,8 @@ public class KasirPanel extends JPanel {
             if (k.isTersedia()) availableCount++;
 
             boolean matchSearch = search.isEmpty()
-                    || k.getNoPlat().toLowerCase().contains(search)
-                    || k.getMerk().toLowerCase().contains(search);
+                    || k.getNoPlat().toLowerCase(Locale.ROOT).contains(search)
+                    || k.getMerk().toLowerCase(Locale.ROOT).contains(search);
             boolean matchJenis = "Semua Jenis".equals(jenisFilter)
                     || k.getJenis().equalsIgnoreCase(jenisFilter);
             boolean matchAvail = !onlyAvail || k.isTersedia();
@@ -455,7 +518,7 @@ public class KasirPanel extends JPanel {
 
         // Urutkan unit Tersedia terlebih dahulu
         filtered.sort((a, b) -> Boolean.compare(b.isTersedia(), a.isTersedia()));
-        lblTersediaBadge.setText(availableCount + " / " + all.size() + " Unit Tersedia");
+        lblTersediaBadge.setText(availableCount + " / " + all.size() + " Tersedia");
 
         if (filtered.isEmpty()) {
             catalogGrid.setLayout(new BorderLayout());
@@ -465,7 +528,7 @@ public class KasirPanel extends JPanel {
             empty.setBorder(new EmptyBorder(40, 20, 40, 20));
             catalogGrid.add(empty, BorderLayout.CENTER);
         } else {
-            catalogGrid.setLayout(new GridLayout(0, 2, 14, 14));
+            catalogGrid.setLayout(new GridLayout(0, currentCatalogCols, 12, 12));
             for (Kendaraan k : filtered) {
                 catalogGrid.add(createVehicleCard(k));
             }
@@ -477,19 +540,20 @@ public class KasirPanel extends JPanel {
 
     private JPanel createVehicleCard(Kendaraan k) {
         boolean isAvail = k.isTersedia();
-        boolean isSelected = k == selectedKendaraan;
+        boolean isSelected = selectedKendaraan != null
+                && selectedKendaraan.getNoPlat().equals(k.getNoPlat());
 
         AppTheme.RoundedPanel card = new AppTheme.RoundedPanel(
                 new BorderLayout(0, 8),
-                16,
+                14,
                 isSelected ? new Color(239, 246, 255) : Color.WHITE,
                 isSelected ? AppTheme.PRIMARY : AppTheme.BORDER_COLOR
         );
         card.setBorderThickness(isSelected ? 2 : 1);
-        card.setBorder(new EmptyBorder(12, 12, 12, 12));
+        card.setBorder(new EmptyBorder(10, 12, 12, 12));
 
         // 1. Foto Kendaraan
-        JLabel lblImg = new JLabel(AppTheme.loadVehicleImageIcon(k.getGambarPath(), 240, 130));
+        JLabel lblImg = new JLabel(AppTheme.loadVehicleImageIcon(k.getGambarPath(), 200, 112));
         lblImg.setHorizontalAlignment(SwingConstants.CENTER);
         card.add(lblImg, BorderLayout.NORTH);
 
@@ -498,18 +562,20 @@ public class KasirPanel extends JPanel {
         info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
         info.setOpaque(false);
 
-        JPanel badgeRow = new JPanel(new BorderLayout());
+        JPanel badgeRow = new JPanel(new BorderLayout(6, 0));
         badgeRow.setOpaque(false);
         badgeRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblJenis = AppTheme.createPillLabel(k.getJenis().toUpperCase(), AppTheme.PRIMARY_LIGHT, AppTheme.PRIMARY_DARK);
+        JLabel lblJenis = AppTheme.createPillLabel(k.getJenis().toUpperCase(Locale.ROOT), AppTheme.PRIMARY_LIGHT, AppTheme.PRIMARY_DARK);
         lblJenis.setFont(new Font("Segoe UI", Font.BOLD, 10));
+        lblJenis.setBorder(new EmptyBorder(2, 8, 2, 8));
 
         JLabel lblStatus = AppTheme.createPillLabel(
                 k.getStatusText(),
                 isAvail ? new Color(209, 250, 229) : new Color(254, 243, 199),
                 isAvail ? new Color(6, 95, 70) : new Color(146, 64, 14)
         );
+        lblStatus.setBorder(new EmptyBorder(2, 8, 2, 8));
 
         badgeRow.add(lblJenis, BorderLayout.WEST);
         badgeRow.add(lblStatus, BorderLayout.EAST);
@@ -519,7 +585,7 @@ public class KasirPanel extends JPanel {
         lblMerk.setForeground(AppTheme.TEXT_PRIMARY);
         lblMerk.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblSpec = new JLabel(k.getNoPlat() + "  |  " + k.getDetailKhusus());
+        JLabel lblSpec = new JLabel(k.getNoPlat() + " • " + k.getDetailKhusus());
         lblSpec.setFont(AppTheme.FONT_SMALL);
         lblSpec.setForeground(AppTheme.TEXT_MUTED);
         lblSpec.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -532,7 +598,7 @@ public class KasirPanel extends JPanel {
         card.add(info, BorderLayout.CENTER);
 
         // 3. Footer Harga + Tombol Pilih
-        JPanel bottom = new JPanel(new BorderLayout(8, 0));
+        JPanel bottom = new JPanel(new BorderLayout(6, 0));
         bottom.setOpaque(false);
         bottom.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(226, 232, 240)),
@@ -547,10 +613,11 @@ public class KasirPanel extends JPanel {
         if (!isAvail) {
             btnPilih = AppTheme.createOutlineButton("Digunakan", AppTheme.BORDER_COLOR, AppTheme.TEXT_MUTED);
             btnPilih.setEnabled(false);
+            btnPilih.setCursor(Cursor.getDefaultCursor());
         } else if (isSelected) {
             btnPilih = AppTheme.createButton("Terpilih", AppTheme.SUCCESS, Color.WHITE);
         } else {
-            btnPilih = AppTheme.createButton("Pilih Unit", AppTheme.PRIMARY, Color.WHITE);
+            btnPilih = AppTheme.createButton("Pilih", AppTheme.PRIMARY, Color.WHITE);
         }
         btnPilih.setBorder(new EmptyBorder(6, 12, 6, 12));
 
@@ -581,12 +648,12 @@ public class KasirPanel extends JPanel {
 
     private void updateSelectedUnitBox() {
         if (selectedKendaraan == null) {
-            lblSelectedPhoto.setIcon(AppTheme.createPlaceholderIcon(88, 58));
+            lblSelectedPhoto.setIcon(AppTheme.createPlaceholderIcon(84, 56));
             lblSelectedMerk.setText("Belum ada unit dipilih");
-            lblSelectedDetail.setText("Klik kartu kendaraan tersedia di kiri");
+            lblSelectedDetail.setText("Pilih unit tersedia dari katalog");
             lblSelectedTarif.setText("-");
         } else {
-            lblSelectedPhoto.setIcon(AppTheme.loadVehicleImageIcon(selectedKendaraan.getGambarPath(), 88, 58));
+            lblSelectedPhoto.setIcon(AppTheme.loadVehicleImageIcon(selectedKendaraan.getGambarPath(), 84, 56));
             lblSelectedMerk.setText(selectedKendaraan.getMerk());
             lblSelectedDetail.setText(selectedKendaraan.getNoPlat() + " • " + selectedKendaraan.getJenis());
             lblSelectedTarif.setText(AppTheme.formatRupiah(selectedKendaraan.getTarifPerHari()) + " / hari");
@@ -674,9 +741,11 @@ public class KasirPanel extends JPanel {
             String idPelanggan;
             if (rbBaru.isSelected()) {
                 String nama = txtNamaBaru.getText().trim();
+                String nik = txtNikBaru.getText().trim();
                 String hp = txtHpBaru.getText().trim();
+                String alamat = txtAlamatBaru.getText().trim();
                 idPelanggan = manager.generateNextPelangganId();
-                manager.tambahPelanggan(new Pelanggan(idPelanggan, nama, hp));
+                manager.tambahPelanggan(new Pelanggan(idPelanggan, nama, hp, nik, alamat));
             } else {
                 if (cbPelanggan.getSelectedItem() == null) {
                     JOptionPane.showMessageDialog(this, "Belum ada pelanggan terdaftar. Gunakan opsi Pelanggan Baru.", "Peringatan", JOptionPane.WARNING_MESSAGE);
@@ -701,12 +770,33 @@ public class KasirPanel extends JPanel {
         txtDurasi.setText("1");
         txtUangBayar.setText("");
         txtNamaBaru.setText("");
+        txtNikBaru.setText("");
         txtHpBaru.setText("");
+        txtAlamatBaru.setText("");
         rbTerdaftar.setSelected(true);
-        customerCardLayout.show(customerCardContainer, "TERDAFTAR");
+        switchCustomerCard("TERDAFTAR");
         updateSelectedUnitBox();
         updateSummary();
         renderCatalogGrid();
+    }
+
+    private void addNewCustomerField(JPanel container, String labelText, JTextField field) {
+        container.add(Box.createVerticalStrut(8));
+        JLabel lbl = AppTheme.createFormLabel(labelText);
+        lbl.setFont(AppTheme.FONT_SMALL_BOLD);
+        lbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+        field.setMinimumSize(new Dimension(120, 34));
+        field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        field.setAlignmentX(Component.LEFT_ALIGNMENT);
+        container.add(lbl);
+        container.add(Box.createVerticalStrut(4));
+        container.add(field);
+    }
+
+    private void switchCustomerCard(String cardName) {
+        customerCardLayout.show(customerCardContainer, cardName);
+        customerCardContainer.revalidate();
+        customerCardContainer.repaint();
     }
 
     private int parsePositiveInt(String text, int fallback) {
@@ -727,16 +817,22 @@ public class KasirPanel extends JPanel {
 
     private JButton createStepperButton(String label) {
         JButton btn = AppTheme.createOutlineButton(label, AppTheme.BORDER_COLOR, AppTheme.PRIMARY_DARK);
-        btn.setBorder(new EmptyBorder(4, 12, 4, 12));
-        btn.setPreferredSize(new Dimension(38, 34));
+        btn.setBorder(new EmptyBorder(4, 10, 4, 10));
+        Dimension dim = new Dimension(34, 34);
+        btn.setPreferredSize(dim);
+        btn.setMinimumSize(dim);
+        btn.setMaximumSize(dim);
         return btn;
     }
 
     private JButton createPresetButton(String label, int days) {
         JButton btn = AppTheme.createOutlineButton(label, AppTheme.PRIMARY_LIGHT, AppTheme.PRIMARY_DARK);
         btn.setFont(AppTheme.FONT_SMALL_BOLD);
-        btn.setBorder(new EmptyBorder(4, 8, 4, 8));
-        btn.setPreferredSize(new Dimension(48, 34));
+        btn.setBorder(new EmptyBorder(4, 6, 4, 6));
+        Dimension dim = new Dimension(44, 34);
+        btn.setPreferredSize(dim);
+        btn.setMinimumSize(dim);
+        btn.setMaximumSize(dim);
         btn.addActionListener(e -> txtDurasi.setText(String.valueOf(days)));
         return btn;
     }
@@ -750,5 +846,40 @@ public class KasirPanel extends JPanel {
             @Override
             public void changedUpdate(DocumentEvent e) { action.run(); }
         };
+    }
+
+    private static class ScrollablePanel extends JPanel implements Scrollable {
+        ScrollablePanel() {
+            super();
+        }
+
+        ScrollablePanel(LayoutManager layout) {
+            super(layout);
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 18;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return Math.max(18, visibleRect.height - 18);
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
     }
 }

@@ -30,7 +30,7 @@ public class MainFrame extends JFrame {
     private final TransaksiPanel transaksiPanel;
 
     private final Map<String, SidebarButton> navButtons = new LinkedHashMap<>();
-    private final JLabel lblPageTitle = new JLabel("Ringkasan Sistem & Statistik");
+    private final JLabel lblPageTitle = new JLabel("Dashboard");
 
     public MainFrame(RentalManager manager) {
         this(manager, "admin", "Administrator Rental Bormmm");
@@ -41,7 +41,7 @@ public class MainFrame extends JFrame {
         this.currentUsername = username;
         this.currentAdminName = adminName;
 
-        setTitle("Sistem Manajemen Rental Kendaraan - Rental Bormmm Makassar");
+        setTitle("Rental Bormmm - Manajemen Rental Kendaraan");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1180, 740);
         setMinimumSize(new Dimension(1024, 650));
@@ -77,9 +77,9 @@ public class MainFrame extends JFrame {
 
     private JPanel createSidebar() {
         JPanel sidebar = new JPanel(new BorderLayout());
-        sidebar.setPreferredSize(new Dimension(260, getHeight()));
+        sidebar.setPreferredSize(new Dimension(264, getHeight()));
         sidebar.setBackground(AppTheme.SIDEBAR_BG);
-        sidebar.setBorder(new EmptyBorder(24, 18, 24, 18));
+        sidebar.setBorder(new EmptyBorder(20, 18, 18, 18));
 
         // 1. Brand / Logo Bagian Atas
         JPanel brandPanel = new JPanel();
@@ -87,7 +87,7 @@ public class MainFrame extends JFrame {
         brandPanel.setOpaque(false);
         brandPanel.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(40, 80, 140)),
-                new EmptyBorder(0, 4, 18, 4)
+                new EmptyBorder(0, 4, 16, 4)
         ));
 
         JLabel lblLogo = new JLabel("RENTAL BORMMM");
@@ -106,18 +106,18 @@ public class MainFrame extends JFrame {
 
         sidebar.add(brandPanel, BorderLayout.NORTH);
 
-        // 2. Menu Navigasi Tengah (Dikelompokkan berdasarkan alur kerja)
+        // 2. Menu Navigasi Tengah
         JPanel menuPanel = new JPanel();
         menuPanel.setLayout(new BoxLayout(menuPanel, BoxLayout.Y_AXIS));
         menuPanel.setOpaque(false);
         menuPanel.setBorder(new EmptyBorder(20, 0, 0, 0));
 
-        JLabel lblOpsSection = createSidebarSectionLabel("ALUR OPERASIONAL");
+        JLabel lblOpsSection = createSidebarSectionLabel("OPERASIONAL");
         menuPanel.add(lblOpsSection);
 
-        SidebarButton btnDash = createNavButton("Dashboard", "DASHBOARD", "Ringkasan Sistem & Alur Cepat");
-        SidebarButton btnKasir = createNavButton("1. Kasir & Sewa Baru", "KASIR", "Langkah 1: Pilih Unit & Proses Sewa Pelanggan");
-        SidebarButton btnTransaksi = createNavButton("2. Transaksi & Kembali", "TRANSAKSI", "Langkah 2: Pantau Sewa Aktif & Pengembalian");
+        SidebarButton btnDash = createNavButton("Dashboard", "DASHBOARD", "Dashboard");
+        SidebarButton btnKasir = createNavButton("Kasir & Sewa Baru", "KASIR", "Kasir & Sewa Baru");
+        SidebarButton btnTransaksi = createNavButton("Transaksi & Pengembalian", "TRANSAKSI", "Transaksi & Pengembalian");
 
         menuPanel.add(btnDash);
         menuPanel.add(Box.createVerticalStrut(8));
@@ -125,12 +125,12 @@ public class MainFrame extends JFrame {
         menuPanel.add(Box.createVerticalStrut(8));
         menuPanel.add(btnTransaksi);
 
-        menuPanel.add(Box.createVerticalStrut(16));
+        menuPanel.add(Box.createVerticalStrut(18));
         JLabel lblMasterSection = createSidebarSectionLabel("DATA MASTER");
         menuPanel.add(lblMasterSection);
 
-        SidebarButton btnKendaraan = createNavButton("Data Kendaraan", "KENDARAAN", "Manajemen Armada Mobil & Motor");
-        SidebarButton btnPelanggan = createNavButton("Data Pelanggan", "PELANGGAN", "Manajemen Data Kontak Pelanggan");
+        SidebarButton btnKendaraan = createNavButton("Data Kendaraan", "KENDARAAN", "Data Kendaraan");
+        SidebarButton btnPelanggan = createNavButton("Data Pelanggan", "PELANGGAN", "Data Pelanggan");
 
         menuPanel.add(btnKendaraan);
         menuPanel.add(Box.createVerticalStrut(8));
@@ -138,35 +138,33 @@ public class MainFrame extends JFrame {
 
         sidebar.add(menuPanel, BorderLayout.CENTER);
 
-        // 3. Footer Sidebar (Info Admin, Status DB, & Tombol Logout)
+        // 3. Footer Sidebar (Ubah Password & Logout)
         JPanel footer = new JPanel();
         footer.setLayout(new BoxLayout(footer, BoxLayout.Y_AXIS));
         footer.setOpaque(false);
         footer.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(40, 80, 140)),
-                new EmptyBorder(16, 4, 0, 4)
+                new EmptyBorder(14, 0, 0, 0)
         ));
 
-        JLabel lblAdminInfo = new JLabel("Admin: " + currentAdminName);
-        lblAdminInfo.setFont(AppTheme.FONT_SMALL_BOLD);
-        lblAdminInfo.setForeground(Color.WHITE);
-        lblAdminInfo.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JButton btnUbahPassword = new AppTheme.CustomColorButton(
+                "Ubah Password",
+                AppTheme.SIDEBAR_ITEM_BG,
+                Color.WHITE,
+                new Color(70, 115, 180)
+        );
+        btnUbahPassword.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        btnUbahPassword.setPreferredSize(new Dimension(228, 38));
+        btnUbahPassword.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnUbahPassword.addActionListener(e -> showUbahPasswordDialog());
 
-        boolean dbConn = DatabaseHelper.checkConnection();
-        JLabel lblStatus = new JLabel(dbConn
-                ? "Status: MySQL Terhubung (:" + DatabaseHelper.getActivePort() + ")"
-                : "Status: Mode Offline (Lokal)");
-        lblStatus.setFont(AppTheme.FONT_SMALL);
-        lblStatus.setForeground(dbConn ? new Color(110, 231, 183) : new Color(253, 224, 71));
-        lblStatus.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JButton btnLogout = AppTheme.createButton("Logout (Keluar Sistem)", AppTheme.DANGER, Color.WHITE);
-        btnLogout.setMaximumSize(new Dimension(240, 40));
-        btnLogout.setPreferredSize(new Dimension(224, 40));
+        JButton btnLogout = AppTheme.createButton("Logout", AppTheme.DANGER, Color.WHITE);
+        btnLogout.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        btnLogout.setPreferredSize(new Dimension(228, 38));
         btnLogout.setAlignmentX(Component.LEFT_ALIGNMENT);
         btnLogout.addActionListener(e -> {
             int konfirm = JOptionPane.showConfirmDialog(this,
-                    "Apakah Anda yakin ingin keluar (Logout) ke halaman Login Admin?",
+                    "Apakah Anda yakin ingin keluar ke halaman login?",
                     "Konfirmasi Logout",
                     JOptionPane.YES_NO_OPTION);
             if (konfirm == JOptionPane.YES_OPTION) {
@@ -184,23 +182,153 @@ public class MainFrame extends JFrame {
             }
         });
 
-        JLabel lblVersion = new JLabel("Rental Bormmm Swing v2.2");
-        lblVersion.setFont(new Font("Segoe UI", Font.PLAIN, 11));
-        lblVersion.setForeground(new Color(140, 175, 215));
-        lblVersion.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        footer.add(lblAdminInfo);
-        footer.add(Box.createVerticalStrut(4));
-        footer.add(lblStatus);
-        footer.add(Box.createVerticalStrut(12));
+        footer.add(btnUbahPassword);
+        footer.add(Box.createVerticalStrut(8));
         footer.add(btnLogout);
-        footer.add(Box.createVerticalStrut(10));
-        footer.add(lblVersion);
 
         sidebar.add(footer, BorderLayout.SOUTH);
 
         setActiveButton(btnDash);
         return sidebar;
+    }
+
+    private void showUbahPasswordDialog() {
+        JDialog dlg = new JDialog(this, "Ubah Password", true);
+        dlg.setLayout(new BorderLayout());
+        dlg.getContentPane().setBackground(Color.WHITE);
+
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setBackground(Color.WHITE);
+        form.setBorder(new EmptyBorder(20, 24, 14, 24));
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.anchor = GridBagConstraints.WEST;
+
+        JLabel lblUserVal = new JLabel(currentAdminName + " (" + currentUsername + ")");
+        lblUserVal.setFont(AppTheme.FONT_BOLD);
+        lblUserVal.setForeground(AppTheme.PRIMARY_DARK);
+
+        JPasswordField txtOldPass = new JPasswordField(18);
+        JPasswordField txtNewPass = new JPasswordField(18);
+        JPasswordField txtConfirmPass = new JPasswordField(18);
+        for (JPasswordField pf : new JPasswordField[]{txtOldPass, txtNewPass, txtConfirmPass}) {
+            AppTheme.stylePasswordField(pf);
+            Dimension pref = pf.getPreferredSize();
+            pf.setPreferredSize(new Dimension(Math.max(pref.width, 220), 34));
+        }
+
+        JCheckBox chkShow = new JCheckBox("Tampilkan Password");
+        chkShow.setOpaque(false);
+        chkShow.setFont(AppTheme.FONT_SMALL);
+        chkShow.setForeground(AppTheme.TEXT_MUTED);
+        chkShow.setFocusPainted(false);
+        chkShow.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        char defaultEcho = txtOldPass.getEchoChar();
+        chkShow.addActionListener(e -> {
+            char echo = chkShow.isSelected() ? (char) 0 : defaultEcho;
+            txtOldPass.setEchoChar(echo);
+            txtNewPass.setEchoChar(echo);
+            txtConfirmPass.setEchoChar(echo);
+        });
+
+        Insets labelInsets = new Insets(6, 0, 6, 14);
+        Insets fieldInsets = new Insets(6, 0, 6, 0);
+
+        gbc.gridx = 0; gbc.gridy = 0; gbc.weightx = 0.0; gbc.insets = labelInsets;
+        form.add(AppTheme.createFormLabel("Akun"), gbc);
+        gbc.gridx = 1; gbc.weightx = 1.0; gbc.insets = fieldInsets;
+        form.add(lblUserVal, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 1; gbc.weightx = 0.0; gbc.insets = labelInsets;
+        form.add(AppTheme.createFormLabel("Password Lama"), gbc);
+        gbc.gridx = 1; gbc.weightx = 1.0; gbc.insets = fieldInsets;
+        form.add(txtOldPass, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 2; gbc.weightx = 0.0; gbc.insets = labelInsets;
+        form.add(AppTheme.createFormLabel("Password Baru"), gbc);
+        gbc.gridx = 1; gbc.weightx = 1.0; gbc.insets = fieldInsets;
+        form.add(txtNewPass, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 3; gbc.weightx = 0.0; gbc.insets = labelInsets;
+        form.add(AppTheme.createFormLabel("Konfirmasi Password"), gbc);
+        gbc.gridx = 1; gbc.weightx = 1.0; gbc.insets = fieldInsets;
+        form.add(txtConfirmPass, gbc);
+
+        gbc.gridx = 1; gbc.gridy = 4; gbc.insets = new Insets(2, 0, 4, 0);
+        form.add(chkShow, gbc);
+
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 12));
+        btnPanel.setBackground(new Color(248, 250, 252));
+        btnPanel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_COLOR));
+
+        JButton btnBatal = AppTheme.createOutlineButton("Batal", AppTheme.BORDER_COLOR, AppTheme.TEXT_PRIMARY);
+        JButton btnSimpan = AppTheme.createButton("Simpan Password", AppTheme.PRIMARY, Color.WHITE);
+
+        Runnable submitAction = () -> {
+            String oldPass = new String(txtOldPass.getPassword()).trim();
+            String newPass = new String(txtNewPass.getPassword()).trim();
+            String confirmPass = new String(txtConfirmPass.getPassword()).trim();
+
+            if (oldPass.isEmpty() || newPass.isEmpty() || confirmPass.isEmpty()) {
+                JOptionPane.showMessageDialog(dlg,
+                        "Semua kolom password wajib diisi.",
+                        "Peringatan Input",
+                        JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            if (!newPass.equals(confirmPass)) {
+                JOptionPane.showMessageDialog(dlg,
+                        "Password Baru dan Konfirmasi Password Baru tidak cocok!",
+                        "Validasi Password",
+                        JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            if (newPass.length() < 4) {
+                JOptionPane.showMessageDialog(dlg,
+                        "Password Baru minimal harus 4 karakter.",
+                        "Validasi Password",
+                        JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            try {
+                boolean updated = DatabaseHelper.updateAdminPassword(currentUsername, oldPass, newPass);
+                if (updated) {
+                    JOptionPane.showMessageDialog(dlg,
+                            "Password administrator berhasil diperbarui!",
+                            "Sukses",
+                            JOptionPane.INFORMATION_MESSAGE);
+                    dlg.dispose();
+                } else {
+                    JOptionPane.showMessageDialog(dlg,
+                            "Gagal memperbarui password administrator.",
+                            "Gagal Ubah Password",
+                            JOptionPane.ERROR_MESSAGE);
+                }
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(dlg,
+                        ex.getMessage(),
+                        "Gagal Ubah Password",
+                        JOptionPane.ERROR_MESSAGE);
+            }
+        };
+
+        btnBatal.addActionListener(e -> dlg.dispose());
+        btnSimpan.addActionListener(e -> submitAction.run());
+        txtConfirmPass.addActionListener(e -> submitAction.run());
+
+        btnPanel.add(btnBatal);
+        btnPanel.add(btnSimpan);
+
+        dlg.add(form, BorderLayout.CENTER);
+        dlg.add(btnPanel, BorderLayout.SOUTH);
+        dlg.pack();
+        dlg.setMinimumSize(new Dimension(480, dlg.getPreferredSize().height));
+        dlg.setSize(new Dimension(Math.max(480, dlg.getPreferredSize().width), dlg.getPreferredSize().height));
+        dlg.setResizable(false);
+        dlg.setLocationRelativeTo(this);
+        dlg.setVisible(true);
     }
 
     private JLabel createSidebarSectionLabel(String text) {
@@ -265,10 +393,22 @@ public class MainFrame extends JFrame {
         DateTimeFormatter dtf = DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale.forLanguageTag("id-ID"));
         String todayStr = LocalDate.now().format(dtf);
 
-        JLabel lblDate = new JLabel("Tanggal: " + todayStr + "   |   User: " + currentUsername);
-        lblDate.setFont(AppTheme.FONT_BOLD);
+        JPanel rightMeta = new JPanel(new GridBagLayout());
+        rightMeta.setOpaque(false);
+
+        JPanel metaRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        metaRow.setOpaque(false);
+
+        JLabel lblDate = new JLabel(todayStr);
+        lblDate.setFont(AppTheme.FONT_BODY);
         lblDate.setForeground(AppTheme.TEXT_MUTED);
-        topbar.add(lblDate, BorderLayout.EAST);
+
+        JLabel lblAdminBadge = AppTheme.createPillLabel(currentAdminName, AppTheme.PRIMARY_LIGHT, AppTheme.PRIMARY_DARK);
+
+        metaRow.add(lblDate);
+        metaRow.add(lblAdminBadge);
+        rightMeta.add(metaRow);
+        topbar.add(rightMeta, BorderLayout.EAST);
 
         return topbar;
     }
@@ -292,10 +432,10 @@ public class MainFrame extends JFrame {
             setContentAreaFilled(false);
             setBorderPainted(false);
             setOpaque(false);
-            setBorder(new EmptyBorder(12, 16, 12, 16));
+            setBorder(new EmptyBorder(12, 16, 12, 12));
             setCursor(new Cursor(Cursor.HAND_CURSOR));
-            setMaximumSize(new Dimension(240, 46));
-            setPreferredSize(new Dimension(224, 46));
+            setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+            setPreferredSize(new Dimension(228, 44));
             setAlignmentX(Component.LEFT_ALIGNMENT);
 
             addMouseListener(new MouseAdapter() {
@@ -341,7 +481,6 @@ public class MainFrame extends JFrame {
             }
 
             g2.dispose();
-            setForeground(Color.WHITE);
             super.paintComponent(g);
         }
     }

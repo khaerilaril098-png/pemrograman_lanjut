@@ -1,20 +1,14 @@
 package rental.gui;
 
-import javax.imageio.ImageIO;
-import javax.swing.*;
-import javax.swing.border.AbstractBorder;
-import javax.swing.border.EmptyBorder;
-import javax.swing.plaf.basic.BasicComboBoxUI;
-import javax.swing.table.DefaultTableCellRenderer;
-import javax.swing.table.JTableHeader;
-import javax.swing.table.TableColumnModel;
-import javax.swing.text.JTextComponent;
 import java.awt.*;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Line2D;
+import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BaseMultiResolutionImage;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -24,6 +18,21 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.text.NumberFormat;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.IntConsumer;
+import javax.imageio.ImageIO;
+import javax.swing.*;
+import javax.swing.border.AbstractBorder;
+import javax.swing.border.EmptyBorder;
+import javax.swing.plaf.basic.BasicComboBoxUI;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.JTableHeader;
+import javax.swing.table.TableCellEditor;
+import javax.swing.table.TableCellRenderer;
+import javax.swing.table.TableColumn;
+import javax.swing.table.TableColumnModel;
+import javax.swing.text.JTextComponent;
 
 public class AppTheme {
     // Palet Warna Utama: Biru & Putih (Kontras Tinggi & Jelas)
@@ -333,17 +342,24 @@ public class AppTheme {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
-            g2.setColor(hovered ? hoverBg : normalBg);
-            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+            int w = getWidth();
+            int h = getHeight();
+            Color fill = !isEnabled()
+                    ? new Color(203, 213, 225)
+                    : (hovered ? hoverBg : normalBg);
+            g2.setColor(fill);
+            g2.fill(new RoundRectangle2D.Float(0.5f, 0.5f, Math.max(0, w - 1f), Math.max(0, h - 1f), 12f, 12f));
 
             if (borderCol != null) {
-                g2.setColor(hovered ? borderCol.darker() : borderCol);
-                g2.setStroke(new BasicStroke(1.5f));
-                g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, 12, 12);
+                Color strokeCol = !isEnabled()
+                        ? BORDER_COLOR
+                        : (hovered ? borderCol.darker() : borderCol);
+                g2.setColor(strokeCol);
+                g2.setStroke(new BasicStroke(1.25f));
+                g2.draw(new RoundRectangle2D.Float(0.75f, 0.75f, Math.max(0, w - 1.5f), Math.max(0, h - 1.5f), 12f, 12f));
             }
 
             g2.dispose();
-            setForeground(textFg);
             super.paintComponent(g);
         }
     }
@@ -451,10 +467,16 @@ public class AppTheme {
                     radius
             );
 
-            // Mask outer corners using parent background so opaque inputs/combos appear cleanly rounded
-            Color parentBg = (c.getParent() != null && c.getParent().getBackground() != null)
-                    ? c.getParent().getBackground()
-                    : BG_LIGHT;
+            // Mask outer corners using nearest painted ancestor background so opaque inputs/combos appear cleanly rounded
+            Color parentBg = BG_LIGHT;
+            Container ancestor = c.getParent();
+            while (ancestor != null) {
+                if ((ancestor.isOpaque() || ancestor instanceof RoundedPanel) && ancestor.getBackground() != null) {
+                    parentBg = ancestor.getBackground();
+                    break;
+                }
+                ancestor = ancestor.getParent();
+            }
             java.awt.geom.Area outerMask = new java.awt.geom.Area(new Rectangle(x, y, width, height));
             outerMask.subtract(new java.awt.geom.Area(roundRect));
             g2.setColor(parentBg);
@@ -539,6 +561,211 @@ public class AppTheme {
     }
 
     /**
+     * Memasang kolom aksi (ikon Edit & Hapus) langsung di setiap baris JTable.
+     */
+    public static void installRowEditDeleteActions(
+            JTable table,
+            int actionColIndex,
+            IntConsumer onEdit,
+            IntConsumer onDelete,
+            String editTooltip,
+            String deleteTooltip) {
+        TableColumn col = table.getColumnModel().getColumn(actionColIndex);
+        col.setMinWidth(86);
+        col.setPreferredWidth(88);
+        col.setMaxWidth(104);
+        col.setCellRenderer(new RowActionCell(table, onEdit, onDelete, editTooltip, deleteTooltip));
+        col.setCellEditor(new RowActionCell(table, onEdit, onDelete, editTooltip, deleteTooltip));
+    }
+
+    public static Icon createEditIcon(Color color) {
+        return new Icon() {
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                g2.translate(x, y);
+                g2.setColor(color);
+                g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+
+                Path2D.Double body = new Path2D.Double();
+                body.moveTo(2.5, 11.5);
+                body.lineTo(3.2, 8.6);
+                body.lineTo(9.8, 2.0);
+                body.lineTo(12.0, 4.2);
+                body.lineTo(5.4, 10.8);
+                body.closePath();
+                g2.draw(body);
+                g2.drawLine(8, 3, 11, 5);
+                g2.dispose();
+            }
+
+            @Override
+            public int getIconWidth() { return 14; }
+
+            @Override
+            public int getIconHeight() { return 14; }
+        };
+    }
+
+    public static Icon createDeleteIcon(Color color) {
+        return new Icon() {
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                g2.translate(x, y);
+                g2.setColor(color);
+                g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+
+                // Tutup & pegangan
+                g2.draw(new Line2D.Double(2.0, 3.5, 12.0, 3.5));
+                g2.draw(new RoundRectangle2D.Double(5.0, 1.5, 4.0, 2.0, 1.0, 1.0));
+                // Badan tempat sampah
+                Path2D.Double bin = new Path2D.Double();
+                bin.moveTo(3.2, 3.5);
+                bin.lineTo(4.0, 12.0);
+                bin.lineTo(10.0, 12.0);
+                bin.lineTo(10.8, 3.5);
+                g2.draw(bin);
+                // Garis dalam
+                g2.draw(new Line2D.Double(5.8, 5.8, 5.8, 9.8));
+                g2.draw(new Line2D.Double(8.2, 5.8, 8.2, 9.8));
+                g2.dispose();
+            }
+
+            @Override
+            public int getIconWidth() { return 14; }
+
+            @Override
+            public int getIconHeight() { return 14; }
+        };
+    }
+
+    private static JButton createRowActionButton(Icon icon, Color bg, Color hoverBg, Color borderColor, String tooltip) {
+        JButton btn = new JButton(icon) {
+            private boolean hovered = false;
+
+            {
+                setPreferredSize(new Dimension(28, 26));
+                setMinimumSize(new Dimension(28, 26));
+                setMaximumSize(new Dimension(28, 26));
+                setFocusPainted(false);
+                setContentAreaFilled(false);
+                setBorderPainted(false);
+                setOpaque(false);
+                setToolTipText(tooltip);
+                setCursor(new Cursor(Cursor.HAND_CURSOR));
+                addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseEntered(MouseEvent e) {
+                        hovered = true;
+                        repaint();
+                    }
+
+                    @Override
+                    public void mouseExited(MouseEvent e) {
+                        hovered = false;
+                        repaint();
+                    }
+                });
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(hovered ? hoverBg : bg);
+                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
+                g2.setColor(borderColor);
+                g2.setStroke(new BasicStroke(1f));
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        return btn;
+    }
+
+    private static class RowActionCell extends AbstractCellEditor implements TableCellRenderer, TableCellEditor {
+        private final JTable table;
+        private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 0));
+        private final JPanel wrapper = new JPanel(new GridBagLayout());
+        private int editingRow = -1;
+
+        RowActionCell(
+                JTable table,
+                IntConsumer onEdit,
+                IntConsumer onDelete,
+                String editTooltip,
+                String deleteTooltip) {
+            this.table = table;
+
+            JButton btnEdit = createRowActionButton(
+                    createEditIcon(PRIMARY_DARK),
+                    new Color(239, 246, 255),
+                    new Color(219, 234, 254),
+                    new Color(147, 197, 253),
+                    editTooltip
+            );
+            JButton btnDelete = createRowActionButton(
+                    createDeleteIcon(DANGER),
+                    new Color(254, 242, 242),
+                    new Color(254, 226, 226),
+                    new Color(252, 165, 165),
+                    deleteTooltip
+            );
+
+            btnEdit.addActionListener(e -> {
+                int row = editingRow;
+                fireEditingStopped();
+                if (row >= 0 && row < table.getRowCount() && onEdit != null) {
+                    onEdit.accept(row);
+                }
+            });
+            btnDelete.addActionListener(e -> {
+                int row = editingRow;
+                fireEditingStopped();
+                if (row >= 0 && row < table.getRowCount() && onDelete != null) {
+                    onDelete.accept(row);
+                }
+            });
+
+            panel.setOpaque(false);
+            panel.add(btnEdit);
+            panel.add(btnDelete);
+
+            wrapper.setOpaque(true);
+            wrapper.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, new Color(220, 229, 240)));
+            wrapper.add(panel);
+        }
+
+        private void applyRowBackground(boolean isSelected, int row) {
+            wrapper.setBackground(isSelected ? PRIMARY_LIGHT : (row % 2 == 0 ? Color.WHITE : new Color(245, 249, 255)));
+        }
+
+        @Override
+        public Component getTableCellRendererComponent(JTable t, Object val, boolean isSel, boolean hasFoc, int r, int c) {
+            applyRowBackground(isSel, r);
+            return wrapper;
+        }
+
+        @Override
+        public Component getTableCellEditorComponent(JTable t, Object val, boolean isSel, int r, int c) {
+            this.editingRow = r;
+            applyRowBackground(true, r);
+            return wrapper;
+        }
+
+        @Override
+        public Object getCellEditorValue() {
+            return "";
+        }
+    }
+
+    /**
      * Menyalin file gambar kendaraan ke folder "uploads/kendaraan/" dan mengembalikan path relatifnya.
      */
     public static String copyVehicleImage(File sourceFile, String noPlat) throws IOException {
@@ -558,17 +785,28 @@ public class AppTheme {
         return "uploads/kendaraan/" + fileName;
     }
 
+    private static final Map<String, ImageIcon> VEHICLE_ICON_CACHE = new ConcurrentHashMap<>();
+
     /**
-     * Memuat gambar kendaraan dan mengubah ukurannya secara proporsional dengan sudut membulat.
+     * Memuat gambar kendaraan dengan downscaling bertahap (anti-aliasing) dan dukungan HiDPI (1x & 2x).
      */
     public static ImageIcon loadVehicleImageIcon(String imagePath, int width, int height) {
         if (imagePath != null && !imagePath.trim().isEmpty()) {
             File file = new File(imagePath);
             if (file.exists() && file.isFile()) {
+                String cacheKey = file.getAbsolutePath() + "|" + width + "x" + height + "|" + file.lastModified();
+                ImageIcon cached = VEHICLE_ICON_CACHE.get(cacheKey);
+                if (cached != null) {
+                    return cached;
+                }
                 try {
                     BufferedImage src = ImageIO.read(file);
                     if (src != null) {
-                        return new ImageIcon(renderRoundedCover(src, width, height));
+                        BufferedImage img1x = renderRoundedCover(src, width, height, 12f, 1f);
+                        BufferedImage img2x = renderRoundedCover(src, width * 2, height * 2, 24f, 2f);
+                        ImageIcon icon = new ImageIcon(new BaseMultiResolutionImage(img1x, img2x));
+                        VEHICLE_ICON_CACHE.put(cacheKey, icon);
+                        return icon;
                     }
                 } catch (IOException ignored) {
                 }
@@ -577,24 +815,67 @@ public class AppTheme {
         return createPlaceholderIcon(width, height);
     }
 
-    private static BufferedImage renderRoundedCover(BufferedImage src, int width, int height) {
+    private static BufferedImage scaleDownProgressive(BufferedImage src, int targetW, int targetH) {
+        int w = src.getWidth();
+        int h = src.getHeight();
+        if (w <= targetW && h <= targetH) {
+            return src;
+        }
+        BufferedImage current = src;
+        while (w / 2 >= targetW && h / 2 >= targetH) {
+            int nextW = Math.max(targetW, w / 2);
+            int nextH = Math.max(targetH, h / 2);
+            BufferedImage step = new BufferedImage(nextW, nextH, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = step.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            g.drawImage(current, 0, 0, nextW, nextH, null);
+            g.dispose();
+            current = step;
+            w = nextW;
+            h = nextH;
+        }
+        if (w != targetW || h != targetH) {
+            BufferedImage finalImg = new BufferedImage(targetW, targetH, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = finalImg.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.drawImage(current, 0, 0, targetW, targetH, null);
+            g.dispose();
+            current = finalImg;
+        }
+        return current;
+    }
+
+    private static BufferedImage renderRoundedCover(BufferedImage src, int width, int height, float radius, float strokeWidth) {
         BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g2 = out.createGraphics();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
 
-        g2.setClip(new RoundRectangle2D.Float(0, 0, width, height, 12, 12));
+        g2.setClip(new RoundRectangle2D.Float(0, 0, width, height, radius, radius));
         double scale = Math.max((double) width / src.getWidth(), (double) height / src.getHeight());
-        int drawW = (int) Math.round(src.getWidth() * scale);
-        int drawH = (int) Math.round(src.getHeight() * scale);
+        int drawW = Math.max(width, (int) Math.round(src.getWidth() * scale));
+        int drawH = Math.max(height, (int) Math.round(src.getHeight() * scale));
+        BufferedImage scaled = scaleDownProgressive(src, drawW, drawH);
         int x = (width - drawW) / 2;
         int y = (height - drawH) / 2;
-        g2.drawImage(src, x, y, drawW, drawH, null);
+        g2.drawImage(scaled, x, y, null);
 
         g2.setClip(null);
         g2.setColor(BORDER_COLOR);
-        g2.setStroke(new BasicStroke(1f));
-        g2.drawRoundRect(0, 0, width - 1, height - 1, 12, 12);
+        g2.setStroke(new BasicStroke(strokeWidth));
+        float inset = strokeWidth / 2f;
+        g2.draw(new RoundRectangle2D.Float(
+                inset,
+                inset,
+                Math.max(0, width - strokeWidth),
+                Math.max(0, height - strokeWidth),
+                radius,
+                radius
+        ));
         g2.dispose();
         return out;
     }

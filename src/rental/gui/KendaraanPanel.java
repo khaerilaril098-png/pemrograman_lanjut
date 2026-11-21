@@ -7,10 +7,14 @@ import rental.service.RentalManager;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableColumn;
 import java.awt.*;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
@@ -19,6 +23,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 public class KendaraanPanel extends JPanel {
+    private static final Color GRID_LINE_COLOR = new Color(220, 229, 240);
+    private static final Color ZEBRA_ROW_BG = new Color(245, 249, 255);
+    private static final Color FOOTER_BG = new Color(248, 250, 252);
+
     private final RentalManager manager;
     private final DefaultTableModel tableModel;
     private final JTable table;
@@ -33,10 +41,10 @@ public class KendaraanPanel extends JPanel {
         setBorder(new EmptyBorder(20, 24, 24, 24));
 
         // Header + Actions
-        JPanel topPanel = new JPanel(new BorderLayout(10, 10));
+        JPanel topPanel = new JPanel(new BorderLayout(10, 0));
         topPanel.setBackground(AppTheme.BG_LIGHT);
 
-        JLabel title = new JLabel("Manajemen Data Kendaraan");
+        JLabel title = new JLabel("Daftar Kendaraan");
         title.setFont(AppTheme.FONT_TITLE);
         title.setForeground(AppTheme.PRIMARY_DARK);
         topPanel.add(title, BorderLayout.WEST);
@@ -44,62 +52,88 @@ public class KendaraanPanel extends JPanel {
         JPanel actionBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actionBtns.setBackground(AppTheme.BG_LIGHT);
 
+        JButton btnDetail = AppTheme.createOutlineButton("Detail & Foto", AppTheme.PRIMARY, AppTheme.PRIMARY_DARK);
         JButton btnTambah = AppTheme.createButton("+ Tambah Kendaraan", AppTheme.PRIMARY, Color.WHITE);
-        JButton btnDetail = AppTheme.createOutlineButton("Lihat Foto", AppTheme.PRIMARY, AppTheme.PRIMARY_DARK);
-        JButton btnEdit = AppTheme.createButton("Edit Data", AppTheme.ACCENT_BLUE, Color.WHITE);
-        JButton btnHapus = AppTheme.createButton("Hapus", AppTheme.DANGER, Color.WHITE);
 
-        btnTambah.addActionListener(e -> showKendaraanDialog(null));
         btnDetail.addActionListener(e -> showDetailDialog());
-        btnEdit.addActionListener(e -> showEditSelectedDialog());
-        btnHapus.addActionListener(e -> prosesHapus());
+        btnTambah.addActionListener(e -> showKendaraanDialog(null));
 
-        actionBtns.add(btnTambah);
         actionBtns.add(btnDetail);
-        actionBtns.add(btnEdit);
-        actionBtns.add(btnHapus);
+        actionBtns.add(btnTambah);
         topPanel.add(actionBtns, BorderLayout.EAST);
 
-        // Filter Bar Card
+        // Filter Bar Card (GridBagLayout agar tidak pernah wrap/terpotong di lebar minimum)
         JPanel filterCard = AppTheme.createCardPanel(new Insets(12, 16, 12, 16));
-        filterCard.setLayout(new FlowLayout(FlowLayout.LEFT, 10, 2));
+        filterCard.setLayout(new GridBagLayout());
+        GridBagConstraints fg = new GridBagConstraints();
+        fg.gridy = 0;
+        fg.anchor = GridBagConstraints.WEST;
+        fg.fill = GridBagConstraints.NONE;
 
-        JLabel lblCari = AppTheme.createFormLabel("Cari Plat / Merk:");
-        filterCard.add(lblCari);
+        fg.gridx = 0;
+        fg.weightx = 0.0;
+        fg.insets = new Insets(0, 0, 0, 8);
+        filterCard.add(AppTheme.createFormLabel("Cari:"), fg);
 
-        txtSearch = AppTheme.createStyledTextField(15);
-        txtSearch.addKeyListener(new java.awt.event.KeyAdapter() {
+        txtSearch = AppTheme.createStyledTextField(14);
+        txtSearch.setMinimumSize(new Dimension(120, 34));
+        txtSearch.setPreferredSize(new Dimension(200, 34));
+        txtSearch.setToolTipText("Cari berdasarkan nomor plat atau merk kendaraan");
+        txtSearch.getDocument().addDocumentListener(new DocumentListener() {
             @Override
-            public void keyReleased(java.awt.event.KeyEvent evt) { refreshTable(); }
-        });
-        filterCard.add(txtSearch);
+            public void insertUpdate(DocumentEvent e) { refreshTable(); }
 
-        filterCard.add(Box.createHorizontalStrut(6));
-        filterCard.add(AppTheme.createFormLabel("Jenis:"));
+            @Override
+            public void removeUpdate(DocumentEvent e) { refreshTable(); }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) { refreshTable(); }
+        });
+        fg.gridx = 1;
+        fg.weightx = 1.0;
+        fg.fill = GridBagConstraints.HORIZONTAL;
+        fg.insets = new Insets(0, 0, 0, 14);
+        filterCard.add(txtSearch, fg);
+
+        fg.gridx = 2;
+        fg.weightx = 0.0;
+        fg.fill = GridBagConstraints.NONE;
+        fg.insets = new Insets(0, 0, 0, 8);
+        filterCard.add(AppTheme.createFormLabel("Jenis:"), fg);
 
         cbFilterJenis = AppTheme.createStyledComboBox(new String[]{"Semua Jenis", "Mobil", "Motor"});
-        cbFilterJenis.setPreferredSize(new Dimension(130, 34));
+        cbFilterJenis.setPreferredSize(new Dimension(126, 34));
+        cbFilterJenis.setMinimumSize(new Dimension(118, 34));
         cbFilterJenis.addActionListener(e -> refreshTable());
-        filterCard.add(cbFilterJenis);
+        fg.gridx = 3;
+        fg.insets = new Insets(0, 0, 0, 14);
+        filterCard.add(cbFilterJenis, fg);
 
-        filterCard.add(Box.createHorizontalStrut(6));
-        filterCard.add(AppTheme.createFormLabel("Status:"));
+        fg.gridx = 4;
+        fg.insets = new Insets(0, 0, 0, 8);
+        filterCard.add(AppTheme.createFormLabel("Status:"), fg);
 
         cbFilterStatus = AppTheme.createStyledComboBox(new String[]{"Semua Status", Kendaraan.STATUS_TERSEDIA, Kendaraan.STATUS_DIGUNAKAN});
-        cbFilterStatus.setPreferredSize(new Dimension(145, 34));
+        cbFilterStatus.setPreferredSize(new Dimension(136, 34));
+        cbFilterStatus.setMinimumSize(new Dimension(128, 34));
         cbFilterStatus.addActionListener(e -> refreshTable());
-        filterCard.add(cbFilterStatus);
+        fg.gridx = 5;
+        fg.insets = new Insets(0, 0, 0, 12);
+        filterCard.add(cbFilterStatus, fg);
 
-        filterCard.add(Box.createHorizontalStrut(6));
         JButton btnReset = AppTheme.createOutlineButton("Reset", AppTheme.PRIMARY, AppTheme.PRIMARY_DARK);
-        btnReset.setPreferredSize(new Dimension(85, 34));
+        btnReset.setBorder(new EmptyBorder(6, 14, 6, 14));
+        btnReset.setPreferredSize(new Dimension(80, 34));
+        btnReset.setMinimumSize(new Dimension(76, 34));
         btnReset.addActionListener(e -> {
             txtSearch.setText("");
             cbFilterJenis.setSelectedIndex(0);
             cbFilterStatus.setSelectedIndex(0);
             refreshTable();
         });
-        filterCard.add(btnReset);
+        fg.gridx = 6;
+        fg.insets = new Insets(0, 0, 0, 0);
+        filterCard.add(btnReset, fg);
 
         JPanel northContainer = new JPanel(new BorderLayout(0, 12));
         northContainer.setBackground(AppTheme.BG_LIGHT);
@@ -111,27 +145,70 @@ public class KendaraanPanel extends JPanel {
         JPanel tableCard = AppTheme.createCardPanel(new Insets(14, 14, 14, 14));
         tableCard.setLayout(new BorderLayout());
 
-        String[] columns = {"Foto", "No. Plat", "Jenis", "Merk / Tipe Kendaraan", "Spesifikasi Detail", "Tarif Sewa / Hari", "Status"};
+        String[] columns = {"Foto", "No. Plat", "Jenis", "Merk / Model", "Spesifikasi", "Tarif / Hari", "Status", "Aksi"};
         tableModel = new DefaultTableModel(columns, 0) {
             @Override
-            public boolean isCellEditable(int r, int c) { return false; }
+            public boolean isCellEditable(int r, int c) { return c == 7; }
         };
-        table = new JTable(tableModel);
+        table = new JTable(tableModel) {
+            @Override
+            public boolean getScrollableTracksViewportWidth() {
+                return getParent() != null && getMinimumSize().width <= getParent().getWidth();
+            }
+        };
         AppTheme.styleTable(table);
-        table.setRowHeight(58);
-        AppTheme.setColumnWidths(table, 92, 105, 80, 175, 200, 130, 125);
+        table.setRowHeight(60);
+        AppTheme.setColumnWidths(table, 92, 105, 74, 170, 185, 122, 108, 88);
+
+        lockColumnWidth(table.getColumnModel().getColumn(0), 88, 92, 96);
+        table.getColumnModel().getColumn(1).setMinWidth(88);
+        lockColumnWidth(table.getColumnModel().getColumn(2), 66, 74, 88);
+        table.getColumnModel().getColumn(3).setMinWidth(120);
+        table.getColumnModel().getColumn(4).setMinWidth(140);
+        table.getColumnModel().getColumn(5).setMinWidth(104);
+        lockColumnWidth(table.getColumnModel().getColumn(6), 98, 108, 118);
+
+        // Penyelarasan Header untuk kolom ikon, nominal, status, dan aksi
+        table.getColumnModel().getColumn(0).setHeaderRenderer(createAlignedHeaderRenderer(SwingConstants.CENTER));
+        table.getColumnModel().getColumn(5).setHeaderRenderer(createAlignedHeaderRenderer(SwingConstants.RIGHT));
+        table.getColumnModel().getColumn(6).setHeaderRenderer(createAlignedHeaderRenderer(SwingConstants.CENTER));
+        table.getColumnModel().getColumn(7).setHeaderRenderer(createAlignedHeaderRenderer(SwingConstants.CENTER));
 
         // Renderer Thumbnail Foto
         table.getColumnModel().getColumn(0).setCellRenderer(new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable t, Object val, boolean isSel, boolean hasFoc, int r, int c) {
-                JLabel lbl = new JLabel();
-                lbl.setOpaque(true);
-                lbl.setHorizontalAlignment(SwingConstants.CENTER);
-                lbl.setBackground(isSel ? AppTheme.PRIMARY_LIGHT : (r % 2 == 0 ? Color.WHITE : new Color(245, 249, 255)));
-                lbl.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, new Color(220, 229, 240)));
+                super.getTableCellRendererComponent(t, "", isSel, false, r, c);
+                setOpaque(true);
+                setHorizontalAlignment(SwingConstants.CENTER);
+                setBackground(isSel ? AppTheme.PRIMARY_LIGHT : (r % 2 == 0 ? Color.WHITE : ZEBRA_ROW_BG));
+                setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, GRID_LINE_COLOR));
                 String imgPath = val != null ? val.toString() : null;
-                lbl.setIcon(AppTheme.loadVehicleImageIcon(imgPath, 72, 46));
+                setIcon(AppTheme.loadVehicleImageIcon(imgPath, 72, 46));
+                return this;
+            }
+        });
+
+        // Renderer Kolom Tarif (Rata Kanan)
+        table.getColumnModel().getColumn(5).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable t, Object val, boolean isSel, boolean hasFoc, int r, int c) {
+                JLabel lbl = (JLabel) super.getTableCellRendererComponent(t, val, isSel, false, r, c);
+                lbl.setOpaque(true);
+                lbl.setHorizontalAlignment(SwingConstants.RIGHT);
+                if (isSel) {
+                    lbl.setBackground(AppTheme.PRIMARY_LIGHT);
+                    lbl.setForeground(AppTheme.PRIMARY_DARK);
+                    lbl.setFont(AppTheme.FONT_BOLD);
+                } else {
+                    lbl.setBackground(r % 2 == 0 ? Color.WHITE : ZEBRA_ROW_BG);
+                    lbl.setForeground(AppTheme.TEXT_PRIMARY);
+                    lbl.setFont(AppTheme.FONT_BODY);
+                }
+                lbl.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, 1, GRID_LINE_COLOR),
+                        new EmptyBorder(0, 12, 0, 12)
+                ));
                 return lbl;
             }
         });
@@ -139,18 +216,28 @@ public class KendaraanPanel extends JPanel {
         // Renderer Kolom Status (Pill kapsul membulat)
         table.getColumnModel().getColumn(6).setCellRenderer(AppTheme.createStatusPillRenderer());
 
-        // Double click baris untuk melihat foto & detail
+        // Tombol Aksi Edit & Hapus langsung pada baris tabel
+        AppTheme.installRowEditDeleteActions(
+                table,
+                7,
+                this::showEditRowDialog,
+                this::prosesHapusRow,
+                "Edit Data Kendaraan",
+                "Hapus Kendaraan"
+        );
+
+        // Double click baris (selain kolom Aksi) untuk melihat foto & detail
         table.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && table.getSelectedRow() >= 0) {
+                if (e.getClickCount() == 2 && table.getSelectedRow() >= 0 && table.columnAtPoint(e.getPoint()) != 7) {
                     showDetailDialog();
                 }
             }
         });
 
         JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createLineBorder(new Color(220, 229, 240)));
+        scroll.setBorder(BorderFactory.createLineBorder(GRID_LINE_COLOR));
         scroll.getViewport().setBackground(Color.WHITE);
         tableCard.add(scroll, BorderLayout.CENTER);
 
@@ -158,7 +245,35 @@ public class KendaraanPanel extends JPanel {
         refreshTable();
     }
 
+    private static void lockColumnWidth(TableColumn col, int min, int pref, int max) {
+        col.setMinWidth(min);
+        col.setPreferredWidth(pref);
+        col.setMaxWidth(max);
+    }
+
+    private static DefaultTableCellRenderer createAlignedHeaderRenderer(int alignment) {
+        return new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable t, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
+                JLabel lbl = (JLabel) super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, col);
+                lbl.setOpaque(true);
+                lbl.setBackground(AppTheme.PRIMARY);
+                lbl.setForeground(Color.WHITE);
+                lbl.setFont(AppTheme.FONT_BOLD);
+                lbl.setHorizontalAlignment(alignment);
+                lbl.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 2, 1, AppTheme.PRIMARY_DARK),
+                        new EmptyBorder(0, 12, 0, 12)
+                ));
+                return lbl;
+            }
+        };
+    }
+
     public final void refreshTable() {
+        if (table.isEditing()) {
+            table.getCellEditor().cancelCellEditing();
+        }
         tableModel.setRowCount(0);
         String search = txtSearch.getText().trim().toLowerCase();
         String fJenis = (String) cbFilterJenis.getSelectedItem();
@@ -182,51 +297,54 @@ public class KendaraanPanel extends JPanel {
                         k.getMerk(),
                         k.getDetailKhusus(),
                         AppTheme.formatRupiah(k.getTarifPerHari()),
-                        k.getStatusText()
+                        k.getStatusText(),
+                        ""
                 });
             }
         }
     }
 
-    private void showEditSelectedDialog() {
-        int row = table.getSelectedRow();
-        if (row < 0) {
-            JOptionPane.showMessageDialog(this, "Pilih kendaraan yang ingin diedit dari tabel terlebih dahulu.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+    private void showEditRowDialog(int row) {
+        if (row < 0 || row >= tableModel.getRowCount()) {
             return;
         }
         String noPlat = (String) tableModel.getValueAt(row, 1);
         Kendaraan k = manager.cariKendaraan(noPlat);
+        if (k == null) {
+            return;
+        }
         showKendaraanDialog(k);
     }
 
     private void showKendaraanDialog(Kendaraan existing) {
         boolean isEdit = existing != null;
-        String dialogTitle = isEdit ? "Edit Data Kendaraan - " + existing.getNoPlat() : "Tambah Kendaraan Baru";
-        JDialog dlg = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), dialogTitle, true);
+        String dialogTitle = isEdit ? "Edit Kendaraan - " + existing.getNoPlat() : "Tambah Kendaraan Baru";
+        JDialog dlg = new JDialog(SwingUtilities.getWindowAncestor(this), dialogTitle, Dialog.ModalityType.APPLICATION_MODAL);
         dlg.setLayout(new BorderLayout(0, 0));
-        dlg.setSize(680, 440);
-        dlg.setResizable(false);
-        dlg.setLocationRelativeTo(this);
         dlg.getContentPane().setBackground(Color.WHITE);
 
         // Main Split: Form di kiri, Upload Foto di kanan
         JPanel bodyPanel = new JPanel(new BorderLayout(20, 0));
         bodyPanel.setBackground(Color.WHITE);
-        bodyPanel.setBorder(new EmptyBorder(22, 24, 16, 24));
+        bodyPanel.setBorder(new EmptyBorder(20, 24, 18, 24));
 
-        // Form Fields (GridBagLayout agar rapi dan proporsional)
+        // Form Fields
         JPanel form = new JPanel(new GridBagLayout());
         form.setBackground(Color.WHITE);
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.insets = new Insets(6, 0, 6, 12);
         gbc.anchor = GridBagConstraints.WEST;
 
         JComboBox<String> cbJenis = AppTheme.createStyledComboBox(new String[]{"Mobil", "Motor"});
         JTextField txtPlat = AppTheme.createStyledTextField(16);
         JTextField txtMerk = AppTheme.createStyledTextField(16);
         JTextField txtTarif = AppTheme.createStyledTextField(16);
-        JLabel lblSpesifik = AppTheme.createFormLabel("Jumlah Kursi:");
+        JLabel lblSpesifik = AppTheme.createFormLabel("Kapasitas Mesin (cc):");
+        Dimension fixedLabelSize = lblSpesifik.getPreferredSize();
+        lblSpesifik.setPreferredSize(fixedLabelSize);
+        lblSpesifik.setMinimumSize(fixedLabelSize);
+        lblSpesifik.setText("Jumlah Kursi:");
+
         JTextField txtSpesifik = AppTheme.createStyledTextField(16);
         JComboBox<String> cbTransmisi = AppTheme.createStyledComboBox(new String[]{"Matic", "Manual"});
 
@@ -261,6 +379,7 @@ public class KendaraanPanel extends JPanel {
             JLabel lblPlatVal = new JLabel(existing.getNoPlat() + " (" + existing.getJenis() + ")");
             lblPlatVal.setFont(AppTheme.FONT_BOLD);
             lblPlatVal.setForeground(AppTheme.PRIMARY_DARK);
+            lblPlatVal.setBorder(new EmptyBorder(6, 2, 6, 2));
             addFormRow(form, gbc, rowIdx++, AppTheme.createFormLabel("Nomor Plat:"), lblPlatVal);
         } else {
             addFormRow(form, gbc, rowIdx++, AppTheme.createFormLabel("Jenis Kendaraan:"), cbJenis);
@@ -274,10 +393,10 @@ public class KendaraanPanel extends JPanel {
         bodyPanel.add(form, BorderLayout.CENTER);
 
         // Panel Upload Foto di Kanan
-        AppTheme.RoundedPanel photoCard = new AppTheme.RoundedPanel(14, new Color(248, 250, 252), AppTheme.BORDER_COLOR);
+        AppTheme.RoundedPanel photoCard = new AppTheme.RoundedPanel(14, FOOTER_BG, AppTheme.BORDER_COLOR);
         photoCard.setLayout(new BoxLayout(photoCard, BoxLayout.Y_AXIS));
-        photoCard.setBorder(new EmptyBorder(14, 14, 14, 14));
-        photoCard.setPreferredSize(new Dimension(225, 290));
+        photoCard.setBorder(new EmptyBorder(14, 16, 14, 16));
+        photoCard.setPreferredSize(new Dimension(224, 316));
 
         JLabel lblFotoHeader = new JLabel("Foto Kendaraan");
         lblFotoHeader.setFont(AppTheme.FONT_BOLD);
@@ -285,6 +404,8 @@ public class KendaraanPanel extends JPanel {
         lblFotoHeader.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         String initialPath = isEdit ? existing.getGambarPath() : null;
+        boolean hasInitialPhoto = initialPath != null && !initialPath.trim().isEmpty();
+
         JLabel lblPreview = new JLabel();
         lblPreview.setPreferredSize(new Dimension(190, 136));
         lblPreview.setMaximumSize(new Dimension(190, 136));
@@ -292,38 +413,58 @@ public class KendaraanPanel extends JPanel {
         lblPreview.setAlignmentX(Component.CENTER_ALIGNMENT);
         lblPreview.setIcon(AppTheme.loadVehicleImageIcon(initialPath, 190, 136));
 
-        JLabel lblFileName = new JLabel(initialPath != null ? new File(initialPath).getName() : "Belum ada file dipilih");
+        String initialFileName = hasInitialPhoto ? new File(initialPath).getName() : "Belum ada foto";
+        JLabel lblFileName = new JLabel(initialFileName);
         lblFileName.setFont(AppTheme.FONT_SMALL);
         lblFileName.setForeground(AppTheme.TEXT_MUTED);
+        lblFileName.setHorizontalAlignment(SwingConstants.CENTER);
+        lblFileName.setPreferredSize(new Dimension(190, 18));
+        lblFileName.setMaximumSize(new Dimension(190, 18));
+        lblFileName.setToolTipText(hasInitialPhoto ? initialFileName : null);
         lblFileName.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         AtomicReference<File> selectedImageFile = new AtomicReference<>(null);
         AtomicBoolean removeImageRequested = new AtomicBoolean(false);
 
-        JButton btnPilihFoto = AppTheme.createButton("Pilih Gambar...", AppTheme.ACCENT_BLUE, Color.WHITE);
+        JButton btnPilihFoto = AppTheme.createButton("Pilih Foto", AppTheme.ACCENT_BLUE, Color.WHITE);
+        btnPilihFoto.setBorder(new EmptyBorder(6, 12, 6, 12));
+        btnPilihFoto.setPreferredSize(new Dimension(190, 34));
         btnPilihFoto.setMaximumSize(new Dimension(190, 34));
         btnPilihFoto.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        JButton btnHapusFoto = AppTheme.createOutlineButton("Hapus Foto", AppTheme.BORDER_COLOR, AppTheme.TEXT_MUTED);
+        btnHapusFoto.setBorder(new EmptyBorder(6, 12, 6, 12));
+        btnHapusFoto.setPreferredSize(new Dimension(190, 34));
+        btnHapusFoto.setMaximumSize(new Dimension(190, 34));
+        btnHapusFoto.setAlignmentX(Component.CENTER_ALIGNMENT);
+        btnHapusFoto.setVisible(hasInitialPhoto);
+
         btnPilihFoto.addActionListener(e -> {
             JFileChooser chooser = new JFileChooser();
             chooser.setDialogTitle("Pilih Foto Kendaraan");
-            chooser.setFileFilter(new FileNameExtensionFilter("File Gambar (JPG, PNG, WEBP, GIF)", "jpg", "jpeg", "png", "webp", "gif"));
+            chooser.setFileFilter(new FileNameExtensionFilter("File Gambar (JPG, PNG, GIF)", "jpg", "jpeg", "png", "gif"));
             if (chooser.showOpenDialog(dlg) == JFileChooser.APPROVE_OPTION) {
                 File chosen = chooser.getSelectedFile();
                 selectedImageFile.set(chosen);
                 removeImageRequested.set(false);
                 lblPreview.setIcon(AppTheme.loadVehicleImageIcon(chosen.getAbsolutePath(), 190, 136));
                 lblFileName.setText(chosen.getName());
+                lblFileName.setToolTipText(chosen.getName());
+                btnHapusFoto.setVisible(true);
+                photoCard.revalidate();
+                photoCard.repaint();
             }
         });
 
-        JButton btnHapusFoto = AppTheme.createOutlineButton("Hapus Foto", AppTheme.BORDER_COLOR, AppTheme.TEXT_MUTED);
-        btnHapusFoto.setMaximumSize(new Dimension(190, 32));
-        btnHapusFoto.setAlignmentX(Component.CENTER_ALIGNMENT);
         btnHapusFoto.addActionListener(e -> {
             selectedImageFile.set(null);
             removeImageRequested.set(true);
             lblPreview.setIcon(AppTheme.createPlaceholderIcon(190, 136));
-            lblFileName.setText("Foto dihapus");
+            lblFileName.setText("Belum ada foto");
+            lblFileName.setToolTipText(null);
+            btnHapusFoto.setVisible(false);
+            photoCard.revalidate();
+            photoCard.repaint();
         });
 
         photoCard.add(lblFotoHeader);
@@ -333,15 +474,19 @@ public class KendaraanPanel extends JPanel {
         photoCard.add(lblFileName);
         photoCard.add(Box.createVerticalStrut(12));
         photoCard.add(btnPilihFoto);
-        photoCard.add(Box.createVerticalStrut(6));
+        photoCard.add(Box.createVerticalStrut(8));
         photoCard.add(btnHapusFoto);
+        photoCard.add(Box.createVerticalGlue());
 
         bodyPanel.add(photoCard, BorderLayout.EAST);
 
         // Footer Buttons
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 14));
-        btnPanel.setBackground(new Color(248, 250, 252));
-        btnPanel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_COLOR));
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 12));
+        btnPanel.setBackground(FOOTER_BG);
+        btnPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_COLOR),
+                new EmptyBorder(0, 14, 0, 14)
+        ));
         JButton btnBatal = AppTheme.createOutlineButton("Batal", AppTheme.BORDER_COLOR, AppTheme.TEXT_PRIMARY);
         JButton btnSimpan = AppTheme.createButton(isEdit ? "Simpan Perubahan" : "Simpan Kendaraan", AppTheme.PRIMARY, Color.WHITE);
 
@@ -394,6 +539,14 @@ public class KendaraanPanel extends JPanel {
 
         dlg.add(bodyPanel, BorderLayout.CENTER);
         dlg.add(btnPanel, BorderLayout.SOUTH);
+        dlg.getRootPane().setDefaultButton(btnSimpan);
+        installEscapeClose(dlg);
+
+        dlg.pack();
+        Dimension pref = dlg.getPreferredSize();
+        dlg.setSize(new Dimension(Math.max(690, pref.width), pref.height));
+        dlg.setResizable(false);
+        dlg.setLocationRelativeTo(this);
         dlg.setVisible(true);
     }
 
@@ -401,52 +554,54 @@ public class KendaraanPanel extends JPanel {
         gbc.gridx = 0;
         gbc.gridy = row;
         gbc.weightx = 0.0;
+        gbc.insets = new Insets(6, 0, 6, 14);
         form.add(label, gbc);
 
         gbc.gridx = 1;
         gbc.weightx = 1.0;
+        gbc.insets = new Insets(6, 0, 6, 0);
         form.add(field, gbc);
     }
 
     private void showDetailDialog() {
         int row = table.getSelectedRow();
         if (row < 0) {
-            JOptionPane.showMessageDialog(this, "Pilih kendaraan dari tabel untuk melihat foto dan detailnya.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Pilih kendaraan terlebih dahulu untuk melihat detailnya.", "Peringatan", JOptionPane.WARNING_MESSAGE);
             return;
         }
         String noPlat = (String) tableModel.getValueAt(row, 1);
         Kendaraan k = manager.cariKendaraan(noPlat);
+        if (k == null) {
+            return;
+        }
 
-        JDialog dlg = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), "Detail Kendaraan - " + k.getNoPlat(), true);
+        JDialog dlg = new JDialog(SwingUtilities.getWindowAncestor(this), "Detail Kendaraan - " + k.getNoPlat(), Dialog.ModalityType.APPLICATION_MODAL);
         dlg.setLayout(new BorderLayout());
-        dlg.setSize(460, 480);
-        dlg.setResizable(false);
-        dlg.setLocationRelativeTo(this);
         dlg.getContentPane().setBackground(Color.WHITE);
 
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.setBackground(Color.WHITE);
-        content.setBorder(new EmptyBorder(20, 24, 16, 24));
+        content.setBorder(new EmptyBorder(20, 24, 18, 24));
 
-        JLabel lblPhoto = new JLabel(AppTheme.loadVehicleImageIcon(k.getGambarPath(), 400, 230));
+        JLabel lblPhoto = new JLabel(AppTheme.loadVehicleImageIcon(k.getGambarPath(), 412, 232));
         lblPhoto.setAlignmentX(Component.CENTER_ALIGNMENT);
         content.add(lblPhoto);
         content.add(Box.createVerticalStrut(16));
 
-        AppTheme.RoundedPanel infoGrid = new AppTheme.RoundedPanel(new GridLayout(5, 2, 10, 8), 14, new Color(248, 250, 252), AppTheme.BORDER_COLOR);
-        infoGrid.setBorder(new EmptyBorder(12, 16, 12, 16));
-        infoGrid.setMaximumSize(new Dimension(410, 168));
+        AppTheme.RoundedPanel infoGrid = new AppTheme.RoundedPanel(new GridBagLayout(), 14, FOOTER_BG, AppTheme.BORDER_COLOR);
+        infoGrid.setBorder(new EmptyBorder(14, 16, 14, 16));
+        infoGrid.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        infoGrid.add(AppTheme.createFormLabel("No. Plat / Jenis:"));
-        infoGrid.add(new JLabel(k.getNoPlat() + " (" + k.getJenis() + ")"));
-        infoGrid.add(AppTheme.createFormLabel("Merk / Model:"));
-        infoGrid.add(new JLabel(k.getMerk()));
-        infoGrid.add(AppTheme.createFormLabel("Spesifikasi:"));
-        infoGrid.add(new JLabel(k.getDetailKhusus()));
-        infoGrid.add(AppTheme.createFormLabel("Tarif per Hari:"));
-        infoGrid.add(new JLabel(AppTheme.formatRupiah(k.getTarifPerHari())));
-        infoGrid.add(AppTheme.createFormLabel("Status:"));
+        GridBagConstraints ig = new GridBagConstraints();
+        ig.anchor = GridBagConstraints.WEST;
+        ig.fill = GridBagConstraints.HORIZONTAL;
+
+        addDetailRow(infoGrid, ig, 0, "No. Plat / Jenis:", createDetailValue(k.getNoPlat() + " (" + k.getJenis() + ")", true));
+        addDetailRow(infoGrid, ig, 1, "Merk / Model:", createDetailValue(k.getMerk(), false));
+        addDetailRow(infoGrid, ig, 2, "Spesifikasi:", createDetailValue(k.getDetailKhusus(), false));
+        addDetailRow(infoGrid, ig, 3, "Tarif / Hari:", createDetailValue(AppTheme.formatRupiah(k.getTarifPerHari()), true));
+
         JLabel lblStat = AppTheme.createPillLabel(
                 k.getStatusText(),
                 k.isTersedia() ? new Color(209, 250, 229) : new Color(254, 243, 199),
@@ -455,14 +610,17 @@ public class KendaraanPanel extends JPanel {
         JPanel statWrap = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         statWrap.setOpaque(false);
         statWrap.add(lblStat);
-        infoGrid.add(statWrap);
+        addDetailRow(infoGrid, ig, 4, "Status:", statWrap);
 
         content.add(infoGrid);
 
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 12));
-        btnPanel.setBackground(new Color(248, 250, 252));
-        btnPanel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_COLOR));
-        JButton btnEdit = AppTheme.createOutlineButton("Edit & Ganti Foto", AppTheme.PRIMARY, AppTheme.PRIMARY_DARK);
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 12));
+        btnPanel.setBackground(FOOTER_BG);
+        btnPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_COLOR),
+                new EmptyBorder(0, 14, 0, 14)
+        ));
+        JButton btnEdit = AppTheme.createOutlineButton("Edit Kendaraan", AppTheme.PRIMARY, AppTheme.PRIMARY_DARK);
         JButton btnTutup = AppTheme.createButton("Tutup", AppTheme.PRIMARY, Color.WHITE);
 
         btnEdit.addActionListener(e -> {
@@ -476,13 +634,47 @@ public class KendaraanPanel extends JPanel {
 
         dlg.add(content, BorderLayout.CENTER);
         dlg.add(btnPanel, BorderLayout.SOUTH);
+        dlg.getRootPane().setDefaultButton(btnTutup);
+        installEscapeClose(dlg);
+
+        dlg.pack();
+        Dimension pref = dlg.getPreferredSize();
+        dlg.setSize(new Dimension(Math.max(468, pref.width), pref.height));
+        dlg.setResizable(false);
+        dlg.setLocationRelativeTo(this);
         dlg.setVisible(true);
     }
 
-    private void prosesHapus() {
-        int row = table.getSelectedRow();
-        if (row < 0) {
-            JOptionPane.showMessageDialog(this, "Pilih kendaraan yang ingin dihapus dari tabel.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+    private static JLabel createDetailValue(String text, boolean highlight) {
+        JLabel lbl = new JLabel(text);
+        lbl.setFont(highlight ? AppTheme.FONT_BOLD : AppTheme.FONT_BODY);
+        lbl.setForeground(highlight ? AppTheme.PRIMARY_DARK : AppTheme.TEXT_PRIMARY);
+        return lbl;
+    }
+
+    private static void addDetailRow(JPanel panel, GridBagConstraints gbc, int row, String labelText, JComponent valueComp) {
+        gbc.gridx = 0;
+        gbc.gridy = row;
+        gbc.weightx = 0.0;
+        gbc.insets = new Insets(4, 0, 4, 16);
+        panel.add(AppTheme.createFormLabel(labelText), gbc);
+
+        gbc.gridx = 1;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(4, 0, 4, 0);
+        panel.add(valueComp, gbc);
+    }
+
+    private static void installEscapeClose(JDialog dlg) {
+        dlg.getRootPane().registerKeyboardAction(
+                e -> dlg.dispose(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+                JComponent.WHEN_IN_FOCUSED_WINDOW
+        );
+    }
+
+    private void prosesHapusRow(int row) {
+        if (row < 0 || row >= tableModel.getRowCount()) {
             return;
         }
 

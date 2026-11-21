@@ -2,6 +2,7 @@ package rental;
 
 import rental.gui.AppTheme;
 import rental.gui.LoginFrame;
+import rental.model.Kendaraan;
 import rental.model.Mobil;
 import rental.model.Motor;
 import rental.model.Pelanggan;
@@ -37,28 +38,33 @@ public class Main {
         });
     }
 
+    private static void addSampleKendaraan(RentalManager manager, Kendaraan k) {
+        k.setGambarPath("uploads/kendaraan/" + k.getNoPlat().replace(' ', '_') + ".jpg");
+        manager.tambahKendaraan(k);
+    }
+
     private static void initSampleData(RentalManager manager) {
         try {
             // Data Kendaraan Motor
-            manager.tambahKendaraan(new Motor("DD 1234 XY", "Honda Vario 160", 85000, 160, "Matic"));
-            manager.tambahKendaraan(new Motor("DD 2345 AB", "Yamaha NMAX", 100000, 155, "Matic"));
-            manager.tambahKendaraan(new Motor("DD 3456 BC", "Honda Beat", 65000, 110, "Matic"));
-            manager.tambahKendaraan(new Motor("DD 4567 CD", "Honda Supra X", 70000, 125, "Manual"));
-            manager.tambahKendaraan(new Motor("DD 5678 DE", "Kawasaki KLX", 120000, 150, "Manual"));
+            addSampleKendaraan(manager, new Motor("DD 1234 XY", "Honda Vario 160", 85000, 160, "Matic"));
+            addSampleKendaraan(manager, new Motor("DD 2345 AB", "Yamaha NMAX", 100000, 155, "Matic"));
+            addSampleKendaraan(manager, new Motor("DD 3456 BC", "Honda Beat", 65000, 110, "Matic"));
+            addSampleKendaraan(manager, new Motor("DD 4567 CD", "Honda Supra X", 70000, 125, "Manual"));
+            addSampleKendaraan(manager, new Motor("DD 5678 DE", "Kawasaki KLX", 120000, 150, "Manual"));
 
             // Data Kendaraan Mobil
-            manager.tambahKendaraan(new Mobil("DD 8899 ZZ", "Toyota Avanza", 350000, 7, "Manual"));
-            manager.tambahKendaraan(new Mobil("DD 9900 AA", "Daihatsu Xenia", 325000, 7, "Manual"));
-            manager.tambahKendaraan(new Mobil("DD 1100 BB", "Honda Brio", 300000, 5, "Matic"));
-            manager.tambahKendaraan(new Mobil("DD 2200 CC", "Suzuki Ertiga", 375000, 7, "Manual"));
-            manager.tambahKendaraan(new Mobil("DD 3300 DD", "Toyota Innova", 500000, 7, "Matic"));
+            addSampleKendaraan(manager, new Mobil("DD 8899 ZZ", "Toyota Avanza", 350000, 7, "Manual"));
+            addSampleKendaraan(manager, new Mobil("DD 9900 AA", "Daihatsu Xenia", 325000, 7, "Manual"));
+            addSampleKendaraan(manager, new Mobil("DD 1100 BB", "Honda Brio", 300000, 5, "Matic"));
+            addSampleKendaraan(manager, new Mobil("DD 2200 CC", "Suzuki Ertiga", 375000, 7, "Manual"));
+            addSampleKendaraan(manager, new Mobil("DD 3300 DD", "Toyota Innova", 500000, 7, "Matic"));
 
             // Data Pelanggan
-            manager.tambahPelanggan(new Pelanggan("PLG-01", "Budi Santoso", "081234567890"));
-            manager.tambahPelanggan(new Pelanggan("PLG-02", "Siti Rahma", "081200000002"));
-            manager.tambahPelanggan(new Pelanggan("PLG-03", "Andi Pratama", "081200000003"));
-            manager.tambahPelanggan(new Pelanggan("PLG-04", "Dewi Lestari", "081200000004"));
-            manager.tambahPelanggan(new Pelanggan("PLG-05", "Rizky Saputra", "081200000005"));
+            manager.tambahPelanggan(new Pelanggan("PLG-01", "Budi Santoso", "081234567890", "7371011205920001", "Jl. Pettarani No. 12, Makassar"));
+            manager.tambahPelanggan(new Pelanggan("PLG-02", "Siti Rahma", "081200000002", "7371024808950002", "Jl. Sultan Alauddin No. 45, Makassar"));
+            manager.tambahPelanggan(new Pelanggan("PLG-03", "Andi Pratama", "081200000003", "7371031503900003", "Jl. Urip Sumoharjo No. 88, Makassar"));
+            manager.tambahPelanggan(new Pelanggan("PLG-04", "Dewi Lestari", "081200000004", "7371046111940004", "Jl. Perintis Kemerdekaan KM 9, Makassar"));
+            manager.tambahPelanggan(new Pelanggan("PLG-05", "Rizky Saputra", "081200000005", "7371052207960005", "Jl. Hertasning Baru No. 21, Makassar"));
 
             // Transaksi Awal (3 Aktif, 2 Selesai)
             manager.buatTransaksi("TRX-01", "PLG-01", "DD 1234 XY", 3);

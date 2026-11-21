@@ -7,6 +7,8 @@ CREATE DATABASE IF NOT EXISTS `rental_bormmm` DEFAULT CHARACTER SET utf8mb4 COLL
 USE `rental_bormmm`;
 
 -- 1. Tabel Admin untuk Login
+-- Catatan: password plain-text awal otomatis di-upgrade ke hash SHA-256 saat login pertama via DatabaseHelper.validateAdmin
+DROP TABLE IF EXISTS `transaksi`;
 DROP TABLE IF EXISTS `admin`;
 CREATE TABLE `admin` (
     `username` VARCHAR(50) NOT NULL PRIMARY KEY,
@@ -49,18 +51,19 @@ DROP TABLE IF EXISTS `pelanggan`;
 CREATE TABLE `pelanggan` (
     `id_pelanggan` VARCHAR(30) NOT NULL PRIMARY KEY,
     `nama` VARCHAR(100) NOT NULL,
-    `no_hp` VARCHAR(30) NOT NULL
+    `no_hp` VARCHAR(30) NOT NULL,
+    `nik` VARCHAR(30) DEFAULT '-',
+    `alamat` VARCHAR(255) DEFAULT '-'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-INSERT INTO `pelanggan` (`id_pelanggan`, `nama`, `no_hp`) VALUES
-('PLG-01', 'Budi Santoso', '081234567890'),
-('PLG-02', 'Siti Rahma', '081200000002'),
-('PLG-03', 'Andi Pratama', '081200000003'),
-('PLG-04', 'Dewi Lestari', '081200000004'),
-('PLG-05', 'Rizky Saputra', '081200000005');
+INSERT INTO `pelanggan` (`id_pelanggan`, `nama`, `no_hp`, `nik`, `alamat`) VALUES
+('PLG-01', 'Budi Santoso', '081234567890', '7371011205920001', 'Jl. Pettarani No. 12, Makassar'),
+('PLG-02', 'Siti Rahma', '081200000002', '7371024808950002', 'Jl. Sultan Alauddin No. 45, Makassar'),
+('PLG-03', 'Andi Pratama', '081200000003', '7371031503900003', 'Jl. Urip Sumoharjo No. 88, Makassar'),
+('PLG-04', 'Dewi Lestari', '081200000004', '7371046111940004', 'Jl. Perintis Kemerdekaan KM 9, Makassar'),
+('PLG-05', 'Rizky Saputra', '081200000005', '7371052207960005', 'Jl. Hertasning Baru No. 21, Makassar');
 
 -- 4. Tabel Transaksi Rental
-DROP TABLE IF EXISTS `transaksi`;
 CREATE TABLE `transaksi` (
     `id_transaksi` VARCHAR(30) NOT NULL PRIMARY KEY,
     `id_pelanggan` VARCHAR(30) NOT NULL,
@@ -69,13 +72,15 @@ CREATE TABLE `transaksi` (
     `lama_sewa` INT NOT NULL,
     `tarif_saat_sewa` BIGINT NOT NULL,
     `status` VARCHAR(20) NOT NULL,
+    `tanggal_kembali` DATE DEFAULT NULL,
+    `denda` BIGINT NOT NULL DEFAULT 0,
     FOREIGN KEY (`id_pelanggan`) REFERENCES `pelanggan`(`id_pelanggan`),
     FOREIGN KEY (`no_plat`) REFERENCES `kendaraan`(`no_plat`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-INSERT INTO `transaksi` (`id_transaksi`, `id_pelanggan`, `no_plat`, `tanggal_mulai`, `lama_sewa`, `tarif_saat_sewa`, `status`) VALUES
-('TRX-01', 'PLG-01', 'DD 1234 XY', CURDATE(), 3, 85000, 'AKTIF'),
-('TRX-02', 'PLG-02', 'DD 8899 ZZ', CURDATE(), 2, 350000, 'AKTIF'),
-('TRX-03', 'PLG-03', 'DD 2345 AB', CURDATE(), 4, 100000, 'AKTIF'),
-('TRX-04', 'PLG-04', 'DD 9900 AA', CURDATE(), 1, 325000, 'SELESAI'),
-('TRX-05', 'PLG-05', 'DD 3456 BC', CURDATE(), 2, 65000, 'SELESAI');
+INSERT INTO `transaksi` (`id_transaksi`, `id_pelanggan`, `no_plat`, `tanggal_mulai`, `lama_sewa`, `tarif_saat_sewa`, `status`, `tanggal_kembali`, `denda`) VALUES
+('TRX-01', 'PLG-01', 'DD 1234 XY', CURDATE(), 3, 85000, 'AKTIF', NULL, 0),
+('TRX-02', 'PLG-02', 'DD 8899 ZZ', CURDATE(), 2, 350000, 'AKTIF', NULL, 0),
+('TRX-03', 'PLG-03', 'DD 2345 AB', CURDATE(), 4, 100000, 'AKTIF', NULL, 0),
+('TRX-04', 'PLG-04', 'DD 9900 AA', CURDATE(), 1, 325000, 'SELESAI', CURDATE(), 0),
+('TRX-05', 'PLG-05', 'DD 3456 BC', CURDATE(), 2, 65000, 'SELESAI', CURDATE(), 0);

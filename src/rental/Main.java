@@ -6,9 +6,11 @@ import rental.model.Kendaraan;
 import rental.model.Mobil;
 import rental.model.Motor;
 import rental.model.Pelanggan;
+import rental.model.PromoDiskon;
 import rental.service.RentalManager;
 
 import javax.swing.*;
+import java.time.LocalDate;
 
 public class Main {
     public static void main(String[] args) {
@@ -65,6 +67,15 @@ public class Main {
             manager.tambahPelanggan(new Pelanggan("PLG-03", "Andi Pratama", "081200000003", "7371031503900003", "Jl. Urip Sumoharjo No. 88, Makassar"));
             manager.tambahPelanggan(new Pelanggan("PLG-04", "Dewi Lestari", "081200000004", "7371046111940004", "Jl. Perintis Kemerdekaan KM 9, Makassar"));
             manager.tambahPelanggan(new Pelanggan("PLG-05", "Rizky Saputra", "081200000005", "7371052207960005", "Jl. Hertasning Baru No. 21, Makassar"));
+
+            // Data Promo & Diskon Berjangka Waktu
+            int tahun = LocalDate.now().getYear();
+            manager.tambahPromo(new PromoDiskon("SEWA3HR", "Diskon Sewa >= 3 Hari", 10, 3,
+                    LocalDate.of(tahun, 1, 1), LocalDate.of(tahun, 12, 31), true));
+            manager.tambahPromo(new PromoDiskon("WEEKLY20", "Paket Mingguan >= 7 Hari", 20, 7,
+                    LocalDate.of(tahun, 1, 1), LocalDate.of(tahun, 12, 31), true));
+            manager.tambahPromo(new PromoDiskon("LIBURAN15", "Promo Libur Akhir Tahun", 15, 1,
+                    LocalDate.of(tahun, 12, 20), LocalDate.of(tahun, 12, 31), true));
 
             // Transaksi Awal (3 Aktif, 2 Selesai)
             manager.buatTransaksi("TRX-01", "PLG-01", "DD 1234 XY", 3);

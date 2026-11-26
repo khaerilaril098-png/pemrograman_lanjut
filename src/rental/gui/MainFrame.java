@@ -27,6 +27,7 @@ public class MainFrame extends JFrame {
     private final KasirPanel kasirPanel;
     private final KendaraanPanel kendaraanPanel;
     private final PelangganPanel pelangganPanel;
+    private final PromoPanel promoPanel;
     private final TransaksiPanel transaksiPanel;
 
     private final Map<String, SidebarButton> navButtons = new LinkedHashMap<>();
@@ -52,12 +53,14 @@ public class MainFrame extends JFrame {
         kasirPanel = new KasirPanel(manager, () -> showPage("TRANSAKSI"));
         kendaraanPanel = new KendaraanPanel(manager);
         pelangganPanel = new PelangganPanel(manager);
+        promoPanel = new PromoPanel(manager);
         transaksiPanel = new TransaksiPanel(manager, () -> showPage("KASIR"));
 
         contentCards.add(dashboardPanel, "DASHBOARD");
         contentCards.add(kasirPanel, "KASIR");
         contentCards.add(kendaraanPanel, "KENDARAAN");
         contentCards.add(pelangganPanel, "PELANGGAN");
+        contentCards.add(promoPanel, "PROMO");
         contentCards.add(transaksiPanel, "TRANSAKSI");
 
         // Layout Utama: Sidebar di Kiri, Topbar + Konten di Kanan
@@ -131,10 +134,13 @@ public class MainFrame extends JFrame {
 
         SidebarButton btnKendaraan = createNavButton("Data Kendaraan", "KENDARAAN", "Data Kendaraan");
         SidebarButton btnPelanggan = createNavButton("Data Pelanggan", "PELANGGAN", "Data Pelanggan");
+        SidebarButton btnPromo = createNavButton("Promo & Diskon", "PROMO", "Promo & Diskon");
 
         menuPanel.add(btnKendaraan);
         menuPanel.add(Box.createVerticalStrut(8));
         menuPanel.add(btnPelanggan);
+        menuPanel.add(Box.createVerticalStrut(8));
+        menuPanel.add(btnPromo);
 
         sidebar.add(menuPanel, BorderLayout.CENTER);
 
@@ -366,6 +372,7 @@ public class MainFrame extends JFrame {
             case "KASIR" -> kasirPanel.refreshData();
             case "KENDARAAN" -> kendaraanPanel.refreshTable();
             case "PELANGGAN" -> pelangganPanel.refreshTable();
+            case "PROMO" -> promoPanel.refreshTable();
             case "TRANSAKSI" -> transaksiPanel.refreshTable();
             default -> {}
         }

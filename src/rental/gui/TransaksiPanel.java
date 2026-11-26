@@ -2,6 +2,7 @@ package rental.gui;
 
 import rental.model.Kendaraan;
 import rental.model.Pelanggan;
+import rental.model.PromoDiskon;
 import rental.model.TransaksiRental;
 import rental.service.RentalManager;
 
@@ -145,10 +146,10 @@ public class TransaksiPanel extends JPanel {
         JPanel tableCard = AppTheme.createCardPanel(new Insets(14, 14, 14, 14));
         tableCard.setLayout(new BorderLayout());
 
-        String[] columns = {"ID Trx", "Pelanggan", "Kendaraan", "Tgl Mulai", "Rencana Kembali", "Durasi", "Tarif / Hari", "Denda", "Total Biaya", "Status", "Aksi"};
+        String[] columns = {"ID Trx", "Pelanggan", "Kendaraan", "Tgl Mulai", "Rencana Kembali", "Durasi", "Tarif / Hari", "Diskon", "Denda", "Total Biaya", "Status", "Aksi"};
         tableModel = new DefaultTableModel(columns, 0) {
             @Override
-            public boolean isCellEditable(int r, int c) { return c == 10; }
+            public boolean isCellEditable(int r, int c) { return c == 11; }
         };
         table = new JTable(tableModel) {
             @Override
@@ -158,7 +159,7 @@ public class TransaksiPanel extends JPanel {
         };
         AppTheme.styleTable(table);
         table.setRowHeight(38);
-        AppTheme.setColumnWidths(table, 82, 165, 185, 102, 124, 76, 108, 96, 114, 96, 88);
+        AppTheme.setColumnWidths(table, 76, 152, 172, 96, 118, 70, 98, 138, 86, 108, 90, 86);
 
         // Perataan sel & header agar angka nominal, tanggal, dan status rapi tanpa terpotong
         int[] colAligns = {
@@ -169,6 +170,7 @@ public class TransaksiPanel extends JPanel {
                 SwingConstants.CENTER, // Rencana Kembali
                 SwingConstants.CENTER, // Durasi
                 SwingConstants.RIGHT,  // Tarif / Hari
+                SwingConstants.RIGHT,  // Diskon
                 SwingConstants.RIGHT,  // Denda
                 SwingConstants.RIGHT,  // Total Biaya
                 SwingConstants.CENTER, // Status
@@ -201,14 +203,15 @@ public class TransaksiPanel extends JPanel {
         table.getColumnModel().getColumn(6).setCellRenderer(rightRenderer);
         table.getColumnModel().getColumn(7).setCellRenderer(rightRenderer);
         table.getColumnModel().getColumn(8).setCellRenderer(rightRenderer);
+        table.getColumnModel().getColumn(9).setCellRenderer(rightRenderer);
 
         // Status Renderer (Pill kapsul membulat)
-        table.getColumnModel().getColumn(9).setCellRenderer(AppTheme.createStatusPillRenderer());
+        table.getColumnModel().getColumn(10).setCellRenderer(AppTheme.createStatusPillRenderer());
 
         // Tombol Aksi Edit (Ubah Durasi) & Hapus langsung pada baris tabel
         AppTheme.installRowEditDeleteActions(
                 table,
-                10,
+                11,
                 this::showEditLamaRowDialog,
                 this::prosesHapusRow,
                 "Ubah Durasi Sewa",
@@ -279,6 +282,9 @@ public class TransaksiPanel extends JPanel {
         }
         tableModel.setRowCount(0);
         for (TransaksiRental t : getFilteredTransaksi()) {
+            String diskonText = t.getNominalDiskon() > 0
+                    ? "-" + AppTheme.formatRupiah(t.getNominalDiskon()) + " (" + t.getDiskonPersen() + "%)"
+                    : "-";
             tableModel.addRow(new Object[]{
                     t.getIdTransaksi(),
                     t.getPelanggan().getNama() + " (" + t.getPelanggan().getIdPelanggan() + ")",
@@ -287,6 +293,7 @@ public class TransaksiPanel extends JPanel {
                     t.getTanggalRencanaKembali().toString(),
                     t.getLamaSewa() + " Hari",
                     AppTheme.formatRupiah(t.getTarifSaatSewa()),
+                    diskonText,
                     AppTheme.formatRupiah(t.getDenda()),
                     AppTheme.formatRupiah(t.hitungTotal()),
                     t.getStatus(),
@@ -321,7 +328,7 @@ public class TransaksiPanel extends JPanel {
 
         StringBuilder csv = new StringBuilder();
         csv.append('\uFEFF');
-        csv.append("ID Transaksi,ID Pelanggan,NIK,Nama Pelanggan,No HP,No Plat,Merk Kendaraan,Tanggal Mulai,Rencana Kembali,Tanggal Kembali,Lama Sewa (Hari),Tarif/Hari,Biaya Pokok,Denda,Total Tagihan,Status\r\n");
+        csv.append("ID Transaksi,ID Pelanggan,NIK,Nama Pelanggan,No HP,No Plat,Merk Kendaraan,Tanggal Mulai,Rencana Kembali,Tanggal Kembali,Lama Sewa (Hari),Tarif/Hari,Subtotal Kotor,Kode Promo,Diskon (%),Nominal Diskon,Biaya Pokok Bersih,Denda,Total Tagihan,Status\r\n");
 
         for (TransaksiRental t : rows) {
             Pelanggan p = t.getPelanggan();
@@ -340,6 +347,10 @@ public class TransaksiPanel extends JPanel {
                     tglKembali,
                     String.valueOf(t.getLamaSewa()),
                     String.valueOf(t.getTarifSaatSewa()),
+                    String.valueOf(t.hitungBiayaSewaKotor()),
+                    t.getKodePromo() != null ? t.getKodePromo() : "-",
+                    String.valueOf(t.getDiskonPersen()),
+                    String.valueOf(t.getNominalDiskon()),
                     String.valueOf(t.hitungBiayaSewaPokok()),
                     String.valueOf(t.getDenda()),
                     String.valueOf(t.hitungTotal()),
@@ -436,7 +447,17 @@ public class TransaksiPanel extends JPanel {
                 if (selectedIdx >= 0 && selectedIdx < tersediaList.size()) {
                     long tarif = tersediaList.get(selectedIdx).getTarifPerHari();
                     int lama = Integer.parseInt(txtLama.getText().trim());
-                    lblTotalEstimasi.setText(lama > 0 ? AppTheme.formatRupiah(tarif * lama) : "Rp 0");
+                    if (lama > 0) {
+                        long kotor = tarif * lama;
+                        PromoDiskon best = manager.cariPromoTerbaik(LocalDate.now(), lama);
+                        long diskon = best != null ? best.hitungPotongan(kotor) : 0L;
+                        long neto = Math.max(0L, kotor - diskon);
+                        lblTotalEstimasi.setText(best != null
+                                ? AppTheme.formatRupiah(neto) + " (Diskon " + best.getKodePromo() + " " + best.getDiskonPersen() + "%)"
+                                : AppTheme.formatRupiah(neto));
+                    } else {
+                        lblTotalEstimasi.setText("Rp 0");
+                    }
                 }
             } catch (NumberFormatException ignored) {
                 lblTotalEstimasi.setText("Rp 0");
@@ -554,7 +575,11 @@ public class TransaksiPanel extends JPanel {
                 lateDays > 0 ? AppTheme.DANGER : AppTheme.SUCCESS
         );
         JLabel lblBiayaPokok = createValueLabel(
-                AppTheme.formatRupiah(biayaPokok) + " (" + trx.getLamaSewa() + " hari x " + AppTheme.formatRupiah(trx.getTarifSaatSewa()) + ")",
+                AppTheme.formatRupiah(biayaPokok) + " (" + trx.getLamaSewa() + " hari x " + AppTheme.formatRupiah(trx.getTarifSaatSewa())
+                        + (trx.getNominalDiskon() > 0
+                        ? ", diskon " + trx.getDiskonPersen() + "% -" + AppTheme.formatRupiah(trx.getNominalDiskon())
+                        : "")
+                        + ")",
                 AppTheme.FONT_BODY,
                 AppTheme.TEXT_PRIMARY
         );
@@ -710,7 +735,7 @@ public class TransaksiPanel extends JPanel {
         txtLamaBaru.setText(String.valueOf(trx.getLamaSewa()));
 
         JLabel lblEstimasiBaru = createValueLabel(
-                AppTheme.formatRupiah(trx.getTarifSaatSewa() * trx.getLamaSewa()),
+                AppTheme.formatRupiah(trx.hitungBiayaSewaPokok()),
                 new Font("Segoe UI", Font.BOLD, 15),
                 AppTheme.PRIMARY_DARK
         );
@@ -719,7 +744,9 @@ public class TransaksiPanel extends JPanel {
             try {
                 int hari = Integer.parseInt(txtLamaBaru.getText().trim());
                 if (hari > 0) {
-                    lblEstimasiBaru.setText(AppTheme.formatRupiah(trx.getTarifSaatSewa() * hari));
+                    long kotor = trx.getTarifSaatSewa() * hari;
+                    long diskon = (kotor * trx.getDiskonPersen()) / 100L;
+                    lblEstimasiBaru.setText(AppTheme.formatRupiah(Math.max(0L, kotor - diskon)));
                     lblEstimasiBaru.setForeground(AppTheme.PRIMARY_DARK);
                 } else {
                     lblEstimasiBaru.setText("Minimal 1 hari");
@@ -828,7 +855,12 @@ public class TransaksiPanel extends JPanel {
         }
         sb.append(String.format("%-18s : %d Hari\n", "Lama Sewa", t.getLamaSewa()));
         sb.append(String.format("%-18s : %s\n", "Tarif per Hari", AppTheme.formatRupiah(t.getTarifSaatSewa())));
-        sb.append(String.format("%-18s : %s\n", "Biaya Sewa Pokok", AppTheme.formatRupiah(t.hitungBiayaSewaPokok())));
+        sb.append(String.format("%-18s : %s\n", "Subtotal Sewa", AppTheme.formatRupiah(t.hitungBiayaSewaKotor())));
+        if (t.getNominalDiskon() > 0) {
+            String labelPromo = (t.getKodePromo() != null ? t.getKodePromo() + " " : "") + t.getDiskonPersen() + "%";
+            sb.append(String.format("%-18s : -%s (%s)\n", "Diskon Promo", AppTheme.formatRupiah(t.getNominalDiskon()), labelPromo));
+            sb.append(String.format("%-18s : %s\n", "Biaya Sewa Bersih", AppTheme.formatRupiah(t.hitungBiayaSewaPokok())));
+        }
         sb.append(String.format("%-18s : %s\n", "Denda / Tambahan", AppTheme.formatRupiah(t.getDenda())));
         sb.append("====================================================\n");
         sb.append(String.format("%-18s : %s\n", "TOTAL TAGIHAN", AppTheme.formatRupiah(t.hitungTotal())));

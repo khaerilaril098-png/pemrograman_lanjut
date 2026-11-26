@@ -12,6 +12,7 @@ import rental.model.Kendaraan;
 import rental.model.Mobil;
 import rental.model.Motor;
 import rental.model.Pelanggan;
+import rental.model.PromoDiskon;
 import rental.model.TransaksiRental;
 
 public class DatabaseHelper {
@@ -67,6 +68,13 @@ public class DatabaseHelper {
                     "ALTER TABLE transaksi ADD COLUMN tanggal_kembali DATE DEFAULT NULL");
             ensureColumn(conn, meta, catalog, "transaksi", "denda",
                     "ALTER TABLE transaksi ADD COLUMN denda BIGINT NOT NULL DEFAULT 0");
+            ensureColumn(conn, meta, catalog, "transaksi", "kode_promo",
+                    "ALTER TABLE transaksi ADD COLUMN kode_promo VARCHAR(30) DEFAULT NULL");
+            ensureColumn(conn, meta, catalog, "transaksi", "diskon_persen",
+                    "ALTER TABLE transaksi ADD COLUMN diskon_persen INT NOT NULL DEFAULT 0");
+            ensureColumn(conn, meta, catalog, "transaksi", "nominal_diskon",
+                    "ALTER TABLE transaksi ADD COLUMN nominal_diskon BIGINT NOT NULL DEFAULT 0");
+            ensurePromoTable(conn);
             ensureDefaultVehicleImages(conn);
             schemaColumnsEnsured = true;
         } catch (SQLException e) {
@@ -91,6 +99,21 @@ public class DatabaseHelper {
             try (Statement st = conn.createStatement()) {
                 st.executeUpdate(alterSql);
             }
+        }
+    }
+
+    private static void ensurePromoTable(Connection conn) throws SQLException {
+        String createSql = "CREATE TABLE IF NOT EXISTS `promo` (" +
+                "`kode_promo` VARCHAR(30) NOT NULL PRIMARY KEY," +
+                "`nama_promo` VARCHAR(100) NOT NULL," +
+                "`diskon_persen` INT NOT NULL," +
+                "`min_hari` INT NOT NULL DEFAULT 1," +
+                "`tanggal_mulai` DATE NOT NULL," +
+                "`tanggal_selesai` DATE NOT NULL," +
+                "`aktif` TINYINT(1) NOT NULL DEFAULT 1" +
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+        try (Statement st = conn.createStatement()) {
+            st.executeUpdate(createSql);
         }
     }
 
@@ -479,6 +502,9 @@ public class DatabaseHelper {
                 int lama = rs.getInt("lama_sewa");
                 long tarifSaatSewa = rs.getLong("tarif_saat_sewa");
                 String status = rs.getString("status");
+                String kodePromo = rs.getString("kode_promo");
+                int diskonPersen = rs.getInt("diskon_persen");
+                long nominalDiskon = rs.getLong("nominal_diskon");
                 Date tglKembaliSql = rs.getDate("tanggal_kembali");
                 LocalDate tglKembali = tglKembaliSql != null ? tglKembaliSql.toLocalDate() : null;
                 long denda = rs.getLong("denda");
@@ -487,6 +513,7 @@ public class DatabaseHelper {
                 Kendaraan k = manager.cariKendaraan(plat);
 
                 TransaksiRental tr = new TransaksiRental(idTrx, p, k, ld, lama, tarifSaatSewa, false);
+                tr.muatPromoDariDb(kodePromo, diskonPersen, nominalDiskon);
                 tr.muatStatusDariDb(status, tglKembali, denda);
                 list.add(tr);
             }
@@ -497,9 +524,9 @@ public class DatabaseHelper {
     }
 
     public static void saveTransaksi(TransaksiRental t) {
-        String sql = "INSERT INTO transaksi (id_transaksi, id_pelanggan, no_plat, tanggal_mulai, lama_sewa, tarif_saat_sewa, status, tanggal_kembali, denda) " +
-                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
-                     "ON DUPLICATE KEY UPDATE lama_sewa=?, tarif_saat_sewa=?, status=?, tanggal_kembali=?, denda=?";
+        String sql = "INSERT INTO transaksi (id_transaksi, id_pelanggan, no_plat, tanggal_mulai, lama_sewa, tarif_saat_sewa, kode_promo, diskon_persen, nominal_diskon, status, tanggal_kembali, denda) " +
+                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+                     "ON DUPLICATE KEY UPDATE lama_sewa=?, tarif_saat_sewa=?, kode_promo=?, diskon_persen=?, nominal_diskon=?, status=?, tanggal_kembali=?, denda=?";
         try (Connection conn = getWriteConnection()) {
             if (conn == null) return;
             conn.setAutoCommit(false);
@@ -511,23 +538,37 @@ public class DatabaseHelper {
                     ps.setDate(4, Date.valueOf(t.getTanggalMulai()));
                     ps.setInt(5, t.getLamaSewa());
                     ps.setLong(6, t.getTarifSaatSewa());
-                    ps.setString(7, t.getStatus());
-                    if (t.getTanggalKembaliAktual() != null) {
-                        ps.setDate(8, Date.valueOf(t.getTanggalKembaliAktual()));
+                    if (t.getKodePromo() != null) {
+                        ps.setString(7, t.getKodePromo());
                     } else {
-                        ps.setNull(8, Types.DATE);
+                        ps.setNull(7, Types.VARCHAR);
                     }
-                    ps.setLong(9, t.getDenda());
+                    ps.setInt(8, t.getDiskonPersen());
+                    ps.setLong(9, t.getNominalDiskon());
+                    ps.setString(10, t.getStatus());
+                    if (t.getTanggalKembaliAktual() != null) {
+                        ps.setDate(11, Date.valueOf(t.getTanggalKembaliAktual()));
+                    } else {
+                        ps.setNull(11, Types.DATE);
+                    }
+                    ps.setLong(12, t.getDenda());
 
-                    ps.setInt(10, t.getLamaSewa());
-                    ps.setLong(11, t.getTarifSaatSewa());
-                    ps.setString(12, t.getStatus());
-                    if (t.getTanggalKembaliAktual() != null) {
-                        ps.setDate(13, Date.valueOf(t.getTanggalKembaliAktual()));
+                    ps.setInt(13, t.getLamaSewa());
+                    ps.setLong(14, t.getTarifSaatSewa());
+                    if (t.getKodePromo() != null) {
+                        ps.setString(15, t.getKodePromo());
                     } else {
-                        ps.setNull(13, Types.DATE);
+                        ps.setNull(15, Types.VARCHAR);
                     }
-                    ps.setLong(14, t.getDenda());
+                    ps.setInt(16, t.getDiskonPersen());
+                    ps.setLong(17, t.getNominalDiskon());
+                    ps.setString(18, t.getStatus());
+                    if (t.getTanggalKembaliAktual() != null) {
+                        ps.setDate(19, Date.valueOf(t.getTanggalKembaliAktual()));
+                    } else {
+                        ps.setNull(19, Types.DATE);
+                    }
+                    ps.setLong(20, t.getDenda());
 
                     ps.executeUpdate();
                 }
@@ -542,6 +583,76 @@ public class DatabaseHelper {
             }
         } catch (Exception e) {
             RuntimeException ex = wrapDbWriteFailure("Gagal menyimpan transaksi ke DB", e);
+            if (ex != null) throw ex;
+        }
+    }
+
+    public static List<PromoDiskon> loadPromo() {
+        List<PromoDiskon> list = new ArrayList<>();
+        if (!checkConnection()) return list;
+
+        String sql = "SELECT * FROM promo ORDER BY tanggal_mulai ASC, min_hari ASC";
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            while (rs.next()) {
+                Date dMulai = rs.getDate("tanggal_mulai");
+                Date dSelesai = rs.getDate("tanggal_selesai");
+                list.add(new PromoDiskon(
+                        rs.getString("kode_promo"),
+                        rs.getString("nama_promo"),
+                        rs.getInt("diskon_persen"),
+                        rs.getInt("min_hari"),
+                        dMulai != null ? dMulai.toLocalDate() : LocalDate.now(),
+                        dSelesai != null ? dSelesai.toLocalDate() : LocalDate.now(),
+                        rs.getInt("aktif") == 1
+                ));
+            }
+        } catch (Exception e) {
+            System.err.println("Gagal membaca promo dari database: " + e.getMessage());
+        }
+        return list;
+    }
+
+    public static void savePromo(PromoDiskon p) {
+        String sql = "INSERT INTO promo (kode_promo, nama_promo, diskon_persen, min_hari, tanggal_mulai, tanggal_selesai, aktif) " +
+                     "VALUES (?, ?, ?, ?, ?, ?, ?) " +
+                     "ON DUPLICATE KEY UPDATE nama_promo=?, diskon_persen=?, min_hari=?, tanggal_mulai=?, tanggal_selesai=?, aktif=?";
+        try (Connection conn = getWriteConnection()) {
+            if (conn == null) return;
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, p.getKodePromo());
+                ps.setString(2, p.getNamaPromo());
+                ps.setInt(3, p.getDiskonPersen());
+                ps.setInt(4, p.getMinHari());
+                ps.setDate(5, Date.valueOf(p.getTanggalMulai()));
+                ps.setDate(6, Date.valueOf(p.getTanggalSelesai()));
+                ps.setInt(7, p.isAktif() ? 1 : 0);
+
+                ps.setString(8, p.getNamaPromo());
+                ps.setInt(9, p.getDiskonPersen());
+                ps.setInt(10, p.getMinHari());
+                ps.setDate(11, Date.valueOf(p.getTanggalMulai()));
+                ps.setDate(12, Date.valueOf(p.getTanggalSelesai()));
+                ps.setInt(13, p.isAktif() ? 1 : 0);
+                ps.executeUpdate();
+            }
+        } catch (Exception e) {
+            RuntimeException ex = wrapDbWriteFailure("Gagal menyimpan promo ke DB", e);
+            if (ex != null) throw ex;
+        }
+    }
+
+    public static void deletePromo(String kodePromo) {
+        String sql = "DELETE FROM promo WHERE kode_promo = ?";
+        try (Connection conn = getWriteConnection()) {
+            if (conn == null) return;
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, kodePromo);
+                ps.executeUpdate();
+            }
+        } catch (Exception e) {
+            RuntimeException ex = wrapDbWriteFailure("Gagal menghapus promo dari DB", e);
             if (ex != null) throw ex;
         }
     }

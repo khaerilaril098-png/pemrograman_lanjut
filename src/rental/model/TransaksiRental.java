@@ -10,16 +10,25 @@ public class TransaksiRental {
     private LocalDate tanggalMulai;
     private int lamaSewa;
     private long tarifSaatSewa;
+    private String kodePromo;
+    private int diskonPersen;
+    private long nominalDiskon;
     private String status; // "AKTIF" atau "SELESAI"
     private LocalDate tanggalKembaliAktual;
     private long denda;
 
     public TransaksiRental(String idTransaksi, Pelanggan pelanggan, Kendaraan kendaraan, LocalDate tanggalMulai, int lamaSewa) {
         this(idTransaksi, pelanggan, kendaraan, tanggalMulai, lamaSewa,
-                kendaraan != null ? kendaraan.getTarifPerHari() : 0L, true);
+                kendaraan != null ? kendaraan.getTarifPerHari() : 0L, null, 0, true);
     }
 
-    public TransaksiRental(String idTransaksi, Pelanggan pelanggan, Kendaraan kendaraan, LocalDate tanggalMulai, int lamaSewa, long tarifSaatSewa, boolean checkAvailability) {
+    public TransaksiRental(String idTransaksi, Pelanggan pelanggan, Kendaraan kendaraan, LocalDate tanggalMulai, int lamaSewa,
+                           long tarifSaatSewa, boolean checkAvailability) {
+        this(idTransaksi, pelanggan, kendaraan, tanggalMulai, lamaSewa, tarifSaatSewa, null, 0, checkAvailability);
+    }
+
+    public TransaksiRental(String idTransaksi, Pelanggan pelanggan, Kendaraan kendaraan, LocalDate tanggalMulai, int lamaSewa,
+                           long tarifSaatSewa, String kodePromo, int diskonPersen, boolean checkAvailability) {
         if (idTransaksi == null || idTransaksi.trim().isEmpty()) {
             throw new IllegalArgumentException("ID Transaksi wajib diisi.");
         }
@@ -41,6 +50,9 @@ public class TransaksiRental {
         this.tanggalMulai = tanggalMulai;
         this.lamaSewa = lamaSewa;
         this.tarifSaatSewa = tarifSaatSewa > 0 ? tarifSaatSewa : kendaraan.getTarifPerHari();
+        this.kodePromo = (kodePromo == null || kodePromo.trim().isEmpty()) ? null : kodePromo.trim();
+        this.diskonPersen = Math.max(0, Math.min(90, diskonPersen));
+        this.nominalDiskon = (this.tarifSaatSewa * this.lamaSewa * this.diskonPersen) / 100L;
         this.status = "AKTIF";
         this.tanggalKembaliAktual = null;
         this.denda = 0L;
@@ -59,10 +71,30 @@ public class TransaksiRental {
             throw new IllegalArgumentException("Lama sewa harus lebih dari 0 hari.");
         }
         this.lamaSewa = lamaSewa;
+        this.nominalDiskon = (this.tarifSaatSewa * this.lamaSewa * this.diskonPersen) / 100L;
+    }
+
+    public void terapkanPromo(PromoDiskon promo) {
+        if (!"AKTIF".equals(this.status)) {
+            throw new IllegalStateException("Hanya transaksi aktif yang dapat diperbarui promonya.");
+        }
+        if (promo == null || !promo.isBerlaku(this.tanggalMulai, this.lamaSewa)) {
+            this.kodePromo = null;
+            this.diskonPersen = 0;
+            this.nominalDiskon = 0L;
+        } else {
+            this.kodePromo = promo.getKodePromo();
+            this.diskonPersen = promo.getDiskonPersen();
+            this.nominalDiskon = promo.hitungPotongan(hitungBiayaSewaKotor());
+        }
+    }
+
+    public long hitungBiayaSewaKotor() {
+        return tarifSaatSewa * lamaSewa;
     }
 
     public long hitungBiayaSewaPokok() {
-        return tarifSaatSewa * lamaSewa;
+        return Math.max(0L, hitungBiayaSewaKotor() - nominalDiskon);
     }
 
     public long hitungOtomatisDendaKeterlambatan(LocalDate tanggalKembali) {
@@ -74,7 +106,7 @@ public class TransaksiRental {
     }
 
     public long hitungTotal() {
-        return (tarifSaatSewa * lamaSewa) + denda;
+        return hitungBiayaSewaPokok() + denda;
     }
 
     public LocalDate getTanggalRencanaKembali() {
@@ -107,12 +139,21 @@ public class TransaksiRental {
         }
     }
 
+    public void muatPromoDariDb(String kodePromoDb, int diskonPersenDb, long nominalDiskonDb) {
+        this.kodePromo = (kodePromoDb == null || kodePromoDb.trim().isEmpty()) ? null : kodePromoDb.trim();
+        this.diskonPersen = Math.max(0, diskonPersenDb);
+        this.nominalDiskon = Math.max(0L, nominalDiskonDb);
+    }
+
     public String getIdTransaksi() { return idTransaksi; }
     public Pelanggan getPelanggan() { return pelanggan; }
     public Kendaraan getKendaraan() { return kendaraan; }
     public LocalDate getTanggalMulai() { return tanggalMulai; }
     public int getLamaSewa() { return lamaSewa; }
     public long getTarifSaatSewa() { return tarifSaatSewa; }
+    public String getKodePromo() { return kodePromo; }
+    public int getDiskonPersen() { return diskonPersen; }
+    public long getNominalDiskon() { return nominalDiskon; }
     public String getStatus() { return status; }
     public LocalDate getTanggalKembaliAktual() { return tanggalKembaliAktual; }
     public void setTanggalKembaliAktual(LocalDate tgl) { this.tanggalKembaliAktual = tgl; }
@@ -125,6 +166,7 @@ public class TransaksiRental {
                 " | Mulai: " + tanggalMulai + " | Rencana Kembali: " + getTanggalRencanaKembali() +
                 (tanggalKembaliAktual != null ? " | Kembali: " + tanggalKembaliAktual : "") +
                 " | Lama: " + lamaSewa + " hari | Tarif Saat Sewa: Rp" + tarifSaatSewa +
+                (nominalDiskon > 0 ? " | Diskon (" + kodePromo + " " + diskonPersen + "%): -Rp" + nominalDiskon : "") +
                 " | Denda: Rp" + denda +
                 " | Total: Rp" + hitungTotal() + " | Status: " + status;
     }

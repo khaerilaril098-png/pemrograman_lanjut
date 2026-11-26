@@ -9,6 +9,7 @@ USE `rental_bormmm`;
 -- 1. Tabel Admin untuk Login
 -- Catatan: password plain-text awal otomatis di-upgrade ke hash SHA-256 saat login pertama via DatabaseHelper.validateAdmin
 DROP TABLE IF EXISTS `transaksi`;
+DROP TABLE IF EXISTS `promo`;
 DROP TABLE IF EXISTS `admin`;
 CREATE TABLE `admin` (
     `username` VARCHAR(50) NOT NULL PRIMARY KEY,
@@ -63,7 +64,23 @@ INSERT INTO `pelanggan` (`id_pelanggan`, `nama`, `no_hp`, `nik`, `alamat`) VALUE
 ('PLG-04', 'Dewi Lestari', '081200000004', '7371046111940004', 'Jl. Perintis Kemerdekaan KM 9, Makassar'),
 ('PLG-05', 'Rizky Saputra', '081200000005', '7371052207960005', 'Jl. Hertasning Baru No. 21, Makassar');
 
--- 4. Tabel Transaksi Rental
+-- 4. Tabel Promo & Diskon Berjangka Waktu
+CREATE TABLE `promo` (
+    `kode_promo` VARCHAR(30) NOT NULL PRIMARY KEY,
+    `nama_promo` VARCHAR(100) NOT NULL,
+    `diskon_persen` INT NOT NULL,
+    `min_hari` INT NOT NULL DEFAULT 1,
+    `tanggal_mulai` DATE NOT NULL,
+    `tanggal_selesai` DATE NOT NULL,
+    `aktif` TINYINT(1) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO `promo` (`kode_promo`, `nama_promo`, `diskon_persen`, `min_hari`, `tanggal_mulai`, `tanggal_selesai`, `aktif`) VALUES
+('SEWA3HR', 'Diskon Sewa >= 3 Hari', 10, 3, '2026-01-01', '2026-12-31', 1),
+('WEEKLY20', 'Paket Mingguan >= 7 Hari', 20, 7, '2026-01-01', '2026-12-31', 1),
+('LIBURAN15', 'Promo Libur Akhir Tahun', 15, 1, '2026-12-20', '2026-12-31', 1);
+
+-- 5. Tabel Transaksi Rental
 CREATE TABLE `transaksi` (
     `id_transaksi` VARCHAR(30) NOT NULL PRIMARY KEY,
     `id_pelanggan` VARCHAR(30) NOT NULL,
@@ -71,6 +88,9 @@ CREATE TABLE `transaksi` (
     `tanggal_mulai` DATE NOT NULL,
     `lama_sewa` INT NOT NULL,
     `tarif_saat_sewa` BIGINT NOT NULL,
+    `kode_promo` VARCHAR(30) DEFAULT NULL,
+    `diskon_persen` INT NOT NULL DEFAULT 0,
+    `nominal_diskon` BIGINT NOT NULL DEFAULT 0,
     `status` VARCHAR(20) NOT NULL,
     `tanggal_kembali` DATE DEFAULT NULL,
     `denda` BIGINT NOT NULL DEFAULT 0,
@@ -78,9 +98,9 @@ CREATE TABLE `transaksi` (
     FOREIGN KEY (`no_plat`) REFERENCES `kendaraan`(`no_plat`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-INSERT INTO `transaksi` (`id_transaksi`, `id_pelanggan`, `no_plat`, `tanggal_mulai`, `lama_sewa`, `tarif_saat_sewa`, `status`, `tanggal_kembali`, `denda`) VALUES
-('TRX-01', 'PLG-01', 'DD 1234 XY', CURDATE(), 3, 85000, 'AKTIF', NULL, 0),
-('TRX-02', 'PLG-02', 'DD 8899 ZZ', CURDATE(), 2, 350000, 'AKTIF', NULL, 0),
-('TRX-03', 'PLG-03', 'DD 2345 AB', CURDATE(), 4, 100000, 'AKTIF', NULL, 0),
-('TRX-04', 'PLG-04', 'DD 9900 AA', CURDATE(), 1, 325000, 'SELESAI', CURDATE(), 0),
-('TRX-05', 'PLG-05', 'DD 3456 BC', CURDATE(), 2, 65000, 'SELESAI', CURDATE(), 0);
+INSERT INTO `transaksi` (`id_transaksi`, `id_pelanggan`, `no_plat`, `tanggal_mulai`, `lama_sewa`, `tarif_saat_sewa`, `kode_promo`, `diskon_persen`, `nominal_diskon`, `status`, `tanggal_kembali`, `denda`) VALUES
+('TRX-01', 'PLG-01', 'DD 1234 XY', CURDATE(), 3, 85000, 'SEWA3HR', 10, 25500, 'AKTIF', NULL, 0),
+('TRX-02', 'PLG-02', 'DD 8899 ZZ', CURDATE(), 2, 350000, NULL, 0, 0, 'AKTIF', NULL, 0),
+('TRX-03', 'PLG-03', 'DD 2345 AB', CURDATE(), 4, 100000, 'SEWA3HR', 10, 40000, 'AKTIF', NULL, 0),
+('TRX-04', 'PLG-04', 'DD 9900 AA', CURDATE(), 1, 325000, NULL, 0, 0, 'SELESAI', CURDATE(), 0),
+('TRX-05', 'PLG-05', 'DD 3456 BC', CURDATE(), 2, 65000, NULL, 0, 0, 'SELESAI', CURDATE(), 0);

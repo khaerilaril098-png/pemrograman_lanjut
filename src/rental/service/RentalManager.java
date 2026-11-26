@@ -2,6 +2,7 @@ package rental.service;
 
 import rental.model.Kendaraan;
 import rental.model.Pelanggan;
+import rental.model.PromoDiskon;
 import rental.model.TransaksiRental;
 
 import java.time.LocalDate;
@@ -11,6 +12,7 @@ import java.util.List;
 public class RentalManager {
     private List<Kendaraan> daftarKendaraan = new ArrayList<>();
     private List<Pelanggan> daftarPelanggan = new ArrayList<>();
+    private List<PromoDiskon> daftarPromo = new ArrayList<>();
     private List<TransaksiRental> daftarTransaksi = new ArrayList<>();
 
     public void tambahKendaraan(Kendaraan k) {
@@ -41,7 +43,61 @@ public class RentalManager {
         DatabaseHelper.savePelanggan(p);
     }
 
+    public void tambahPromo(PromoDiskon promo) {
+        for (PromoDiskon existing : daftarPromo) {
+            if (existing.getKodePromo().equalsIgnoreCase(promo.getKodePromo())) {
+                throw new IllegalArgumentException("Kode promo sudah terdaftar!");
+            }
+        }
+        DatabaseHelper.savePromo(promo);
+        daftarPromo.add(promo);
+    }
+
+    public void updatePromo(PromoDiskon promo) {
+        DatabaseHelper.savePromo(promo);
+    }
+
+    public PromoDiskon cariPromo(String kodePromo) {
+        for (PromoDiskon p : daftarPromo) {
+            if (p.getKodePromo().equalsIgnoreCase(kodePromo)) {
+                return p;
+            }
+        }
+        throw new IllegalArgumentException("Promo dengan kode " + kodePromo + " tidak ditemukan.");
+    }
+
+    public void hapusPromo(String kodePromo) {
+        PromoDiskon promo = cariPromo(kodePromo);
+        DatabaseHelper.deletePromo(promo.getKodePromo());
+        daftarPromo.remove(promo);
+    }
+
+    public List<PromoDiskon> getPromoBerlaku(LocalDate tanggal, int lamaSewa) {
+        LocalDate tgl = (tanggal != null) ? tanggal : LocalDate.now();
+        List<PromoDiskon> hasil = new ArrayList<>();
+        for (PromoDiskon p : daftarPromo) {
+            if (p.isBerlaku(tgl, lamaSewa)) {
+                hasil.add(p);
+            }
+        }
+        return hasil;
+    }
+
+    public PromoDiskon cariPromoTerbaik(LocalDate tanggal, int lamaSewa) {
+        PromoDiskon terbaik = null;
+        for (PromoDiskon p : getPromoBerlaku(tanggal, lamaSewa)) {
+            if (terbaik == null || p.getDiskonPersen() > terbaik.getDiskonPersen()) {
+                terbaik = p;
+            }
+        }
+        return terbaik;
+    }
+
     public TransaksiRental buatTransaksi(String idTrx, String idP, String noPlat, int lamaSewa) {
+        return buatTransaksi(idTrx, idP, noPlat, lamaSewa, "AUTO");
+    }
+
+    public TransaksiRental buatTransaksi(String idTrx, String idP, String noPlat, int lamaSewa, String promoOption) {
         for (TransaksiRental t : daftarTransaksi) {
             if (t.getIdTransaksi().equalsIgnoreCase(idTrx)) {
                 throw new IllegalArgumentException("ID Transaksi sudah digunakan!");
@@ -50,8 +106,27 @@ public class RentalManager {
 
         Pelanggan p = cariPelanggan(idP);
         Kendaraan k = cariKendaraan(noPlat);
+        LocalDate hariIni = LocalDate.now();
 
-        TransaksiRental trx = new TransaksiRental(idTrx, p, k, LocalDate.now(), lamaSewa);
+        PromoDiskon promoDipakai = null;
+        if ("NONE".equalsIgnoreCase(promoOption) || (promoOption != null && promoOption.trim().isEmpty())) {
+            promoDipakai = null;
+        } else if (promoOption == null || "AUTO".equalsIgnoreCase(promoOption)) {
+            promoDipakai = cariPromoTerbaik(hariIni, lamaSewa);
+        } else {
+            promoDipakai = cariPromo(promoOption.trim());
+            if (!promoDipakai.isBerlaku(hariIni, lamaSewa)) {
+                throw new IllegalArgumentException("Promo " + promoDipakai.getKodePromo()
+                        + " tidak berlaku pada tanggal/durasi sewa ini (Min. "
+                        + promoDipakai.getMinHari() + " hari, periode " + promoDipakai.getPeriodeText() + ").");
+            }
+        }
+
+        String kodePromo = promoDipakai != null ? promoDipakai.getKodePromo() : null;
+        int diskonPersen = promoDipakai != null ? promoDipakai.getDiskonPersen() : 0;
+
+        TransaksiRental trx = new TransaksiRental(idTrx, p, k, hariIni, lamaSewa,
+                k.getTarifPerHari(), kodePromo, diskonPersen, true);
         trx.mulaiRental();
         try {
             DatabaseHelper.saveTransaksi(trx);
@@ -159,12 +234,14 @@ public class RentalManager {
         }
         daftarKendaraan = kList;
         daftarPelanggan = pList;
+        daftarPromo = DatabaseHelper.loadPromo();
         daftarTransaksi = DatabaseHelper.loadTransaksi(this);
         return true;
     }
 
     public List<Kendaraan> getDaftarKendaraan() { return daftarKendaraan; }
     public List<Pelanggan> getDaftarPelanggan() { return daftarPelanggan; }
+    public List<PromoDiskon> getDaftarPromo() { return daftarPromo; }
     public List<TransaksiRental> getDaftarTransaksi() { return daftarTransaksi; }
 
     public long hitungTotalPendapatan() {

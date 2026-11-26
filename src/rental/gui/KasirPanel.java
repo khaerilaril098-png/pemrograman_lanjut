@@ -2,6 +2,7 @@ package rental.gui;
 
 import rental.model.Kendaraan;
 import rental.model.Pelanggan;
+import rental.model.PromoDiskon;
 import rental.model.TransaksiRental;
 import rental.service.RentalManager;
 
@@ -75,9 +76,12 @@ public class KasirPanel extends JPanel {
 
     private final JTextField txtDurasi = AppTheme.createStyledTextField(4);
     private final JLabel lblTglKembali = new JLabel("-");
+    private final JComboBox<String> cbPromo = new JComboBox<>();
+    private final JLabel lblDiskonInfo = new JLabel("Tanpa diskon");
     private final JLabel lblTotalBayar = new JLabel("Rp 0");
     private final JTextField txtUangBayar = AppTheme.createStyledTextField(10);
     private final JLabel lblKembalian = new JLabel("Kembalian: -");
+    private boolean updatingPromoCombo = false;
 
     private final DateTimeFormatter dateFmt = DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.forLanguageTag("id-ID"));
 
@@ -399,6 +403,24 @@ public class KasirPanel extends JPanel {
         lblTglKembali.setForeground(AppTheme.TEXT_MUTED);
         lblTglKembali.setAlignmentX(Component.LEFT_ALIGNMENT);
         panel.add(lblTglKembali);
+        panel.add(Box.createVerticalStrut(12));
+
+        // 4b. Promo / Diskon Berjangka Waktu
+        JLabel lblPromoTitle = AppTheme.createFormLabel("Promo / Diskon");
+        lblPromoTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        panel.add(lblPromoTitle);
+        panel.add(Box.createVerticalStrut(6));
+
+        AppTheme.styleComboBox(cbPromo);
+        cbPromo.setAlignmentX(Component.LEFT_ALIGNMENT);
+        cbPromo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+        cbPromo.setPreferredSize(new Dimension(240, 36));
+        cbPromo.addActionListener(e -> {
+            if (!updatingPromoCombo) {
+                updateSummary(false);
+            }
+        });
+        panel.add(cbPromo);
         panel.add(Box.createVerticalStrut(14));
 
         // 5. Ringkasan Biaya & Pembayaran
@@ -406,12 +428,16 @@ public class KasirPanel extends JPanel {
         totalBox.setLayout(new BoxLayout(totalBox, BoxLayout.Y_AXIS));
         totalBox.setBorder(new EmptyBorder(12, 14, 12, 14));
         totalBox.setAlignmentX(Component.LEFT_ALIGNMENT);
-        totalBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 176));
+        totalBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 202));
 
         JLabel lblTotCap = new JLabel("TOTAL BIAYA SEWA");
         lblTotCap.setFont(AppTheme.FONT_SMALL_BOLD);
         lblTotCap.setForeground(AppTheme.PRIMARY_DARK);
         lblTotCap.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        lblDiskonInfo.setFont(AppTheme.FONT_SMALL_BOLD);
+        lblDiskonInfo.setForeground(AppTheme.SUCCESS);
+        lblDiskonInfo.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         lblTotalBayar.setFont(new Font("Segoe UI", Font.BOLD, 22));
         lblTotalBayar.setForeground(AppTheme.PRIMARY_DARK);
@@ -438,6 +464,8 @@ public class KasirPanel extends JPanel {
         totalBox.add(lblTotCap);
         totalBox.add(Box.createVerticalStrut(2));
         totalBox.add(lblTotalBayar);
+        totalBox.add(Box.createVerticalStrut(3));
+        totalBox.add(lblDiskonInfo);
         totalBox.add(Box.createVerticalStrut(10));
         totalBox.add(payRow);
         totalBox.add(Box.createVerticalStrut(6));
@@ -666,7 +694,67 @@ public class KasirPanel extends JPanel {
         txtDurasi.setText(String.valueOf(next));
     }
 
+    private void refreshPromoCombo(int durasi) {
+        updatingPromoCombo = true;
+        try {
+            Object prev = cbPromo.getSelectedItem();
+            String prevKey = prev != null ? prev.toString() : null;
+            cbPromo.removeAllItems();
+            cbPromo.addItem("Otomatis (Promo Terbaik)");
+            for (PromoDiskon p : manager.getPromoBerlaku(LocalDate.now(), Math.max(1, durasi))) {
+                cbPromo.addItem(p.getKodePromo() + " - " + p.getNamaPromo() + " (" + p.getDiskonPersen() + "%)");
+            }
+            cbPromo.addItem("Tanpa Diskon");
+            if (prevKey != null) {
+                for (int i = 0; i < cbPromo.getItemCount(); i++) {
+                    if (cbPromo.getItemAt(i).equals(prevKey)) {
+                        cbPromo.setSelectedIndex(i);
+                        return;
+                    }
+                }
+            }
+            cbPromo.setSelectedIndex(0);
+        } finally {
+            updatingPromoCombo = false;
+        }
+    }
+
+    private String getSelectedPromoOption() {
+        Object sel = cbPromo.getSelectedItem();
+        if (sel == null) return "AUTO";
+        String text = sel.toString();
+        if (text.startsWith("Otomatis")) return "AUTO";
+        if (text.equals("Tanpa Diskon")) return "NONE";
+        return text.split(" - ")[0].trim();
+    }
+
+    private PromoDiskon resolvePromo(int durasi) {
+        if (durasi <= 0) return null;
+        String opt = getSelectedPromoOption();
+        LocalDate today = LocalDate.now();
+        if ("NONE".equals(opt)) return null;
+        if ("AUTO".equals(opt)) return manager.cariPromoTerbaik(today, durasi);
+        try {
+            PromoDiskon p = manager.cariPromo(opt);
+            return p.isBerlaku(today, durasi) ? p : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private long calculateNetTotal(int durasi) {
+        if (selectedKendaraan == null || durasi <= 0) return 0L;
+        long kotor = selectedKendaraan.getTarifPerHari() * durasi;
+        PromoDiskon promo = resolvePromo(durasi);
+        long diskon = promo != null ? promo.hitungPotongan(kotor) : 0L;
+        return Math.max(0L, kotor - diskon);
+    }
+
     private void updateSummary() {
+        updateSummary(true);
+    }
+
+    private void updateSummary(boolean reloadPromoCombo) {
         int durasi = parsePositiveInt(txtDurasi.getText(), 0);
         if (durasi > 0) {
             LocalDate kembali = LocalDate.now().plusDays(durasi);
@@ -675,18 +763,36 @@ public class KasirPanel extends JPanel {
             lblTglKembali.setText("Masukkan durasi minimal 1 hari");
         }
 
-        long total = (selectedKendaraan != null && durasi > 0)
+        if (reloadPromoCombo) {
+            refreshPromoCombo(durasi);
+        }
+
+        long kotor = (selectedKendaraan != null && durasi > 0)
                 ? selectedKendaraan.getTarifPerHari() * durasi
-                : 0;
+                : 0L;
+        PromoDiskon promo = resolvePromo(durasi);
+        long potongan = promo != null ? promo.hitungPotongan(kotor) : 0L;
+        long total = Math.max(0L, kotor - potongan);
+
+        if (potongan > 0 && promo != null) {
+            lblDiskonInfo.setText("Subtotal " + AppTheme.formatRupiah(kotor)
+                    + " | Hemat " + promo.getDiskonPersen() + "% (-" + AppTheme.formatRupiah(potongan) + ")");
+            lblDiskonInfo.setForeground(AppTheme.SUCCESS);
+        } else if (promo != null) {
+            lblDiskonInfo.setText("Promo aktif: " + promo.getKodePromo() + " (" + promo.getDiskonPersen() + "%)");
+            lblDiskonInfo.setForeground(AppTheme.PRIMARY);
+        } else {
+            lblDiskonInfo.setText("Tanpa potongan promo");
+            lblDiskonInfo.setForeground(AppTheme.TEXT_MUTED);
+        }
+
         lblTotalBayar.setText(AppTheme.formatRupiah(total));
         updateKembalian();
     }
 
     private void updateKembalian() {
         int durasi = parsePositiveInt(txtDurasi.getText(), 0);
-        long total = (selectedKendaraan != null && durasi > 0)
-                ? selectedKendaraan.getTarifPerHari() * durasi
-                : 0;
+        long total = calculateNetTotal(durasi);
 
         String raw = txtUangBayar.getText().trim().replaceAll("[.,\\s]", "");
         if (raw.isEmpty() || total == 0) {
@@ -722,7 +828,7 @@ public class KasirPanel extends JPanel {
             return;
         }
 
-        long total = selectedKendaraan.getTarifPerHari() * durasi;
+        long total = calculateNetTotal(durasi);
         String rawBayar = txtUangBayar.getText().trim().replaceAll("[.,\\s]", "");
         if (!rawBayar.isEmpty()) {
             try {
@@ -755,7 +861,8 @@ public class KasirPanel extends JPanel {
             }
 
             String idTrx = manager.generateNextTransaksiId();
-            TransaksiRental trx = manager.buatTransaksi(idTrx, idPelanggan, selectedKendaraan.getNoPlat(), durasi);
+            String promoOption = getSelectedPromoOption();
+            TransaksiRental trx = manager.buatTransaksi(idTrx, idPelanggan, selectedKendaraan.getNoPlat(), durasi, promoOption);
 
             resetCheckoutForm();
             refreshData();
@@ -775,6 +882,7 @@ public class KasirPanel extends JPanel {
         txtAlamatBaru.setText("");
         rbTerdaftar.setSelected(true);
         switchCustomerCard("TERDAFTAR");
+        refreshPromoCombo(1);
         updateSelectedUnitBox();
         updateSummary();
         renderCatalogGrid();

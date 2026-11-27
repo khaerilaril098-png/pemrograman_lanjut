@@ -290,7 +290,6 @@ public class AppTheme {
     public static class CustomColorButton extends JButton {
         private final Color normalBg;
         private final Color hoverBg;
-        private final Color textFg;
         private final Color borderCol;
         private boolean hovered = false;
 
@@ -298,7 +297,6 @@ public class AppTheme {
             super(text);
             this.normalBg = bg;
             this.hoverBg = darkenColor(bg, 0.88f);
-            this.textFg = fg;
             this.borderCol = borderCol;
 
             setFont(FONT_BOLD);
@@ -620,7 +618,6 @@ public class AppTheme {
                 g2.setColor(color);
                 g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 
-                // Tutup & pegangan
                 g2.draw(new Line2D.Double(2.0, 3.5, 12.0, 3.5));
                 g2.draw(new RoundRectangle2D.Double(5.0, 1.5, 4.0, 2.0, 1.0, 1.0));
                 // Badan tempat sampah
@@ -690,7 +687,6 @@ public class AppTheme {
     }
 
     private static class RowActionCell extends AbstractCellEditor implements TableCellRenderer, TableCellEditor {
-        private final JTable table;
         private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 0));
         private final JPanel wrapper = new JPanel(new GridBagLayout());
         private int editingRow = -1;
@@ -701,7 +697,6 @@ public class AppTheme {
                 IntConsumer onDelete,
                 String editTooltip,
                 String deleteTooltip) {
-            this.table = table;
 
             JButton btnEdit = createRowActionButton(
                     createEditIcon(PRIMARY_DARK),

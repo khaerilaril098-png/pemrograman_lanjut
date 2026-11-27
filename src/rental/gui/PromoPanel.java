@@ -260,10 +260,9 @@ public class PromoPanel extends JPanel {
     }
 
     private void showPromoDialog(PromoDiskon existing) {
-        boolean isEdit = existing != null;
         JDialog dlg = new JDialog(
                 (Frame) SwingUtilities.getWindowAncestor(this),
-                isEdit ? "Edit Promo - " + existing.getKodePromo() : "Tambah Promo & Diskon Baru",
+                existing != null ? "Edit Promo - " + existing.getKodePromo() : "Tambah Promo & Diskon Baru",
                 true
         );
         dlg.setLayout(new BorderLayout());
@@ -288,7 +287,7 @@ public class PromoPanel extends JPanel {
         chkAktif.setForeground(AppTheme.TEXT_PRIMARY);
         chkAktif.setFocusPainted(false);
 
-        if (isEdit) {
+        if (existing != null) {
             txtKode.setText(existing.getKodePromo());
             txtKode.setEditable(false);
             txtKode.setBackground(new Color(241, 245, 249));
@@ -319,7 +318,7 @@ public class PromoPanel extends JPanel {
         btnPanel.setBackground(new Color(248, 250, 252));
         btnPanel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_COLOR));
         JButton btnBatal = AppTheme.createOutlineButton("Batal", AppTheme.BORDER_COLOR, AppTheme.TEXT_PRIMARY);
-        JButton btnSimpan = AppTheme.createButton(isEdit ? "Simpan Perubahan" : "Simpan Promo", AppTheme.PRIMARY, Color.WHITE);
+        JButton btnSimpan = AppTheme.createButton(existing != null ? "Simpan Perubahan" : "Simpan Promo", AppTheme.PRIMARY, Color.WHITE);
 
         btnBatal.addActionListener(e -> dlg.dispose());
         btnSimpan.addActionListener(e -> {
@@ -332,7 +331,7 @@ public class PromoPanel extends JPanel {
                 LocalDate tglSelesai = LocalDate.parse(txtTglSelesai.getText().trim());
                 boolean aktif = chkAktif.isSelected();
 
-                if (isEdit) {
+                if (existing != null) {
                     existing.ubahData(nama, diskon, minHari, tglMulai, tglSelesai, aktif);
                     manager.updatePromo(existing);
                 } else {

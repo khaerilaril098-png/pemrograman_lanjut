@@ -229,8 +229,7 @@ public class PelangganPanel extends JPanel {
     }
 
     private void openPelangganDialog(Pelanggan existing) {
-        boolean isEdit = existing != null;
-        String dialogTitle = isEdit ? "Edit Pelanggan - " + existing.getIdPelanggan() : "Tambah Pelanggan Baru";
+        String dialogTitle = existing != null ? "Edit Pelanggan - " + existing.getIdPelanggan() : "Tambah Pelanggan Baru";
 
         JDialog dlg = new JDialog(SwingUtilities.getWindowAncestor(this), dialogTitle, Dialog.ModalityType.APPLICATION_MODAL);
         dlg.setLayout(new BorderLayout());
@@ -245,7 +244,7 @@ public class PelangganPanel extends JPanel {
 
         JTextField txtId = AppTheme.createStyledTextField(18);
         JComponent idComponent;
-        if (isEdit) {
+        if (existing != null) {
             JLabel lblIdVal = new JLabel(existing.getIdPelanggan());
             lblIdVal.setFont(AppTheme.FONT_BOLD);
             lblIdVal.setForeground(AppTheme.PRIMARY_DARK);
@@ -261,7 +260,7 @@ public class PelangganPanel extends JPanel {
         JTextField txtHP = AppTheme.createStyledTextField(18);
         JTextField txtAlamat = AppTheme.createStyledTextField(18);
 
-        if (isEdit) {
+        if (existing != null) {
             txtNama.setText(existing.getNama());
             txtNik.setText(toEditableValue(existing.getNik()));
             txtHP.setText(existing.getNoHP());
@@ -282,7 +281,7 @@ public class PelangganPanel extends JPanel {
         ));
         JButton btnBatal = AppTheme.createOutlineButton("Batal", AppTheme.BORDER_COLOR, AppTheme.TEXT_PRIMARY);
         JButton btnSimpan = AppTheme.createButton(
-                isEdit ? "Simpan Perubahan" : "Simpan Pelanggan",
+                existing != null ? "Simpan Perubahan" : "Simpan Pelanggan",
                 AppTheme.PRIMARY,
                 Color.WHITE
         );
@@ -295,7 +294,7 @@ public class PelangganPanel extends JPanel {
                 String hp = txtHP.getText().trim();
                 String alamat = txtAlamat.getText().trim();
 
-                if (isEdit) {
+                if (existing != null) {
                     existing.ubahData(nama, hp, nik, alamat);
                     manager.updatePelanggan(existing);
                     JOptionPane.showMessageDialog(dlg, "Data pelanggan berhasil diperbarui!", "Sukses", JOptionPane.INFORMATION_MESSAGE);

@@ -317,8 +317,7 @@ public class KendaraanPanel extends JPanel {
     }
 
     private void showKendaraanDialog(Kendaraan existing) {
-        boolean isEdit = existing != null;
-        String dialogTitle = isEdit ? "Edit Kendaraan - " + existing.getNoPlat() : "Tambah Kendaraan Baru";
+        String dialogTitle = existing != null ? "Edit Kendaraan - " + existing.getNoPlat() : "Tambah Kendaraan Baru";
         JDialog dlg = new JDialog(SwingUtilities.getWindowAncestor(this), dialogTitle, Dialog.ModalityType.APPLICATION_MODAL);
         dlg.setLayout(new BorderLayout(0, 0));
         dlg.getContentPane().setBackground(Color.WHITE);
@@ -348,7 +347,7 @@ public class KendaraanPanel extends JPanel {
         JTextField txtSpesifik = AppTheme.createStyledTextField(16);
         JComboBox<String> cbTransmisi = AppTheme.createStyledComboBox(new String[]{"Matic", "Manual"});
 
-        if (isEdit) {
+        if (existing != null) {
             txtMerk.setText(existing.getMerk());
             txtTarif.setText(String.valueOf(existing.getTarifPerHari()));
             switch (existing) {
@@ -375,7 +374,7 @@ public class KendaraanPanel extends JPanel {
         }
 
         int rowIdx = 0;
-        if (isEdit) {
+        if (existing != null) {
             JLabel lblPlatVal = new JLabel(existing.getNoPlat() + " (" + existing.getJenis() + ")");
             lblPlatVal.setFont(AppTheme.FONT_BOLD);
             lblPlatVal.setForeground(AppTheme.PRIMARY_DARK);
@@ -403,7 +402,7 @@ public class KendaraanPanel extends JPanel {
         lblFotoHeader.setForeground(AppTheme.PRIMARY_DARK);
         lblFotoHeader.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        String initialPath = isEdit ? existing.getGambarPath() : null;
+        String initialPath = existing != null ? existing.getGambarPath() : null;
         boolean hasInitialPhoto = initialPath != null && !initialPath.trim().isEmpty();
 
         JLabel lblPreview = new JLabel();
@@ -488,7 +487,7 @@ public class KendaraanPanel extends JPanel {
                 new EmptyBorder(0, 14, 0, 14)
         ));
         JButton btnBatal = AppTheme.createOutlineButton("Batal", AppTheme.BORDER_COLOR, AppTheme.TEXT_PRIMARY);
-        JButton btnSimpan = AppTheme.createButton(isEdit ? "Simpan Perubahan" : "Simpan Kendaraan", AppTheme.PRIMARY, Color.WHITE);
+        JButton btnSimpan = AppTheme.createButton(existing != null ? "Simpan Perubahan" : "Simpan Kendaraan", AppTheme.PRIMARY, Color.WHITE);
 
         btnBatal.addActionListener(e -> dlg.dispose());
         btnSimpan.addActionListener(e -> {
@@ -498,7 +497,7 @@ public class KendaraanPanel extends JPanel {
                 int spesifik = Integer.parseInt(txtSpesifik.getText().trim());
                 String transmisi = (String) cbTransmisi.getSelectedItem();
 
-                if (isEdit) {
+                if (existing != null) {
                     switch (existing) {
                         case Mobil mobil -> mobil.ubahData(merk, tarif, spesifik, transmisi);
                         case Motor motor -> motor.ubahData(merk, tarif, spesifik, transmisi);

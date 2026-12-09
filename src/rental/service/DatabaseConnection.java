@@ -10,6 +10,8 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import rental.config.AppConfig;
 
 public final class DatabaseConnection {
@@ -27,59 +29,137 @@ public final class DatabaseConnection {
         {"transaksi", "nominal_diskon", "ALTER TABLE transaksi ADD COLUMN nominal_diskon BIGINT NOT NULL DEFAULT 0"}
     };
 
-    private static volatile String activeDbUrl = null;
-    private static volatile String activePort = null;
+    private record DbEndpoint(String port, String url) {}
+
+    @FunctionalInterface
+    interface SqlWork {
+        void execute(Connection conn) throws SQLException;
+    }
+
+    private static volatile List<DbEndpoint> activeEndpoints = List.of();
     private static volatile String lastConnectionError = null;
-    private static volatile boolean schemaColumnsEnsured = false;
+    private static final Set<String> ensuredUrls = ConcurrentHashMap.newKeySet();
 
     private DatabaseConnection() {
     }
 
-    static Connection getConnection() throws SQLException {
-        if (activeDbUrl != null) {
-            try {
-                Connection conn = DriverManager.getConnection(activeDbUrl, DB_USER, DB_PASS);
-                if (!schemaColumnsEnsured) {
-                    ensureSchemaColumns(conn);
-                }
-                lastConnectionError = null;
-                return conn;
-            } catch (SQLException ignored) {
-                activeDbUrl = null;
-                activePort = null;
-            }
-        }
-
+    static synchronized List<DbEndpoint> discoverEndpoints() throws SQLException {
+        List<DbEndpoint> found = new ArrayList<>();
         List<String> attemptErrors = new ArrayList<>();
+
         for (String port : AppConfig.getDbPorts()) {
             String candidateUrl = AppConfig.getDbUrl(port);
-            Connection conn = null;
-            try {
-                conn = DriverManager.getConnection(candidateUrl, DB_USER, DB_PASS);
-                if (isSchemaReady(conn)) {
-                    activeDbUrl = candidateUrl;
-                    activePort = port;
-                    lastConnectionError = null;
-                    return conn;
+            try (Connection conn = DriverManager.getConnection(candidateUrl, DB_USER, DB_PASS)) {
+                if (isSchemaReady(conn, candidateUrl)) {
+                    found.add(new DbEndpoint(port, candidateUrl));
+                } else {
+                    attemptErrors.add("port " + port + " (terhubung, tetapi tabel skema belum lengkap)");
                 }
-                attemptErrors.add("port " + port + " (terhubung, tetapi tabel skema belum lengkap)");
-                conn.close();
             } catch (SQLException e) {
                 attemptErrors.add("port " + port + " (" + e.getMessage() + ")");
-                if (conn != null) {
-                    try {
-                        conn.close();
-                    } catch (SQLException ignoredClose) {
+            }
+        }
+
+        if (found.isEmpty()) {
+            activeEndpoints = List.of();
+            String detail = "Database MySQL siap pakai tidak ditemukan pada port " + AppConfig.getDbPorts()
+                    + ": " + String.join("; ", attemptErrors);
+            lastConnectionError = detail;
+            System.err.println("[DatabaseConnection] " + detail);
+            throw new SQLException(detail);
+        }
+
+        activeEndpoints = List.copyOf(found);
+        lastConnectionError = null;
+        return activeEndpoints;
+    }
+
+    static void refreshActiveEndpoints() throws SQLException {
+        discoverEndpoints();
+    }
+
+    static Connection getConnection() throws SQLException {
+        List<DbEndpoint> endpoints = activeEndpoints;
+        if (!endpoints.isEmpty()) {
+            for (DbEndpoint ep : endpoints) {
+                try {
+                    Connection conn = DriverManager.getConnection(ep.url(), DB_USER, DB_PASS);
+                    if (!ensuredUrls.contains(ep.url())) {
+                        ensureSchemaColumns(conn, ep.url());
                     }
+                    lastConnectionError = null;
+                    return conn;
+                } catch (SQLException ignored) {
+                    // Coba endpoint cadangan atau lakukan penemuan ulang
                 }
             }
         }
 
-        String detail = "Database MySQL siap pakai tidak ditemukan pada port " + AppConfig.getDbPorts()
-                + ": " + String.join("; ", attemptErrors);
-        lastConnectionError = detail;
-        System.err.println("[DatabaseConnection] " + detail);
-        throw new SQLException(detail);
+        endpoints = discoverEndpoints();
+        DbEndpoint primary = endpoints.get(0);
+        Connection conn = DriverManager.getConnection(primary.url(), DB_USER, DB_PASS);
+        lastConnectionError = null;
+        return conn;
+    }
+
+    static void executeWrite(SqlWork work) {
+        List<DbEndpoint> endpoints;
+        try {
+            endpoints = activeEndpoints;
+            if (endpoints.isEmpty()) {
+                endpoints = discoverEndpoints();
+            }
+        } catch (SQLException e) {
+            throw wrapDbWriteFailure(e);
+        }
+
+        try (Connection primaryConn = DriverManager.getConnection(endpoints.get(0).url(), DB_USER, DB_PASS)) {
+            work.execute(primaryConn);
+        } catch (Exception primaryEx) {
+            // Jika primary terputus di tengah sesi, coba refresh endpoint (misal failover ke Laragon)
+            try {
+                endpoints = discoverEndpoints();
+                try (Connection retryConn = DriverManager.getConnection(endpoints.get(0).url(), DB_USER, DB_PASS)) {
+                    work.execute(retryConn);
+                }
+            } catch (Exception retryEx) {
+                throw wrapDbWriteFailure(retryEx);
+            }
+        }
+
+        mirrorEndpoints(endpoints, work);
+    }
+
+    static void mirrorToSecondary(SqlWork work) {
+        List<DbEndpoint> endpoints = activeEndpoints;
+        if (endpoints.size() <= 1) {
+            try {
+                endpoints = discoverEndpoints();
+            } catch (SQLException ignored) {
+                return;
+            }
+        }
+        mirrorEndpoints(endpoints, work);
+    }
+
+    private static void mirrorEndpoints(List<DbEndpoint> endpoints, SqlWork work) {
+        boolean needsRefresh = false;
+        for (int i = 1; i < endpoints.size(); i++) {
+            DbEndpoint mirror = endpoints.get(i);
+            try (Connection mirrorConn = DriverManager.getConnection(mirror.url(), DB_USER, DB_PASS)) {
+                work.execute(mirrorConn);
+            } catch (Exception ex) {
+                needsRefresh = true;
+                System.err.println("[DatabaseConnection] Peringatan sinkronisasi ke MySQL port "
+                        + mirror.port() + ": " + ex.getMessage());
+            }
+        }
+        if (needsRefresh) {
+            try {
+                discoverEndpoints();
+            } catch (SQLException ignored) {
+            }
+        }
     }
 
     static void setLastConnectionError(String detail) {
@@ -91,24 +171,34 @@ public final class DatabaseConnection {
     }
 
     static void executeDelete(String sql, String key) {
-        try (Connection conn = getConnection();
-            PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, key);
-            ps.executeUpdate();
-        } catch (Exception e) {
-            throw wrapDbWriteFailure(e);
-        }
+        executeWrite(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, key);
+                ps.executeUpdate();
+            }
+        });
     }
 
     public static String getActivePort() {
-        return activePort;
+        List<DbEndpoint> endpoints = activeEndpoints;
+        if (endpoints.isEmpty()) {
+            return null;
+        }
+        if (endpoints.size() == 1) {
+            return endpoints.get(0).port();
+        }
+        List<String> ports = new ArrayList<>(endpoints.size());
+        for (DbEndpoint ep : endpoints) {
+            ports.add(ep.port());
+        }
+        return String.join(" + ", ports);
     }
 
     public static String getLastConnectionError() {
         return lastConnectionError;
     }
 
-    private static boolean isSchemaReady(Connection conn) {
+    private static boolean isSchemaReady(Connection conn, String url) {
         String[] requiredTables = {"kendaraan", "pelanggan", "transaksi", "admin"};
         try (Statement st = conn.createStatement()) {
             for (String table : requiredTables) {
@@ -116,15 +206,15 @@ public final class DatabaseConnection {
                     rs.next();
                 }
             }
-            ensureSchemaColumns(conn);
+            ensureSchemaColumns(conn, url);
             return true;
         } catch (SQLException e) {
             return false;
         }
     }
 
-    private static void ensureSchemaColumns(Connection conn) {
-        if (schemaColumnsEnsured) {
+    private static void ensureSchemaColumns(Connection conn, String url) {
+        if (ensuredUrls.contains(url)) {
             return;
         }
         try {
@@ -134,7 +224,7 @@ public final class DatabaseConnection {
                 ensureColumn(conn, meta, catalog, col[0], col[1], col[2]);
             }
             ensurePromoTable(conn);
-            schemaColumnsEnsured = true;
+            ensuredUrls.add(url);
         } catch (SQLException e) {
             System.err.println("Peringatan saat migrasi kolom skema: " + e.getMessage());
         }
@@ -152,7 +242,7 @@ public final class DatabaseConnection {
     }
 
     private static void ensureColumn(Connection conn, DatabaseMetaData meta, String catalog,
-                                    String tableName, String columnName, String alterSql) throws SQLException {
+                                     String tableName, String columnName, String alterSql) throws SQLException {
         if (!columnExists(meta, catalog, tableName, columnName)) {
             try (Statement st = conn.createStatement()) {
                 st.executeUpdate(alterSql);

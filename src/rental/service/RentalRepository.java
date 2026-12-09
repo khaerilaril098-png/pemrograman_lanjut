@@ -32,6 +32,7 @@ public final class RentalRepository {
     }
 
     public static LoadedData loadAll() throws SQLException {
+        DatabaseConnection.refreshActiveEndpoints();
         try (Connection conn = DatabaseConnection.getConnection()) {
             List<Kendaraan> kendaraan = loadKendaraan(conn);
             List<Pelanggan> pelanggan = loadPelanggan(conn);
@@ -55,11 +56,7 @@ public final class RentalRepository {
     }
 
     public static void saveKendaraan(Kendaraan k) {
-        try (Connection conn = DatabaseConnection.getConnection()) {
-            saveKendaraanInternal(conn, k);
-        } catch (Exception e) {
-            throw DatabaseConnection.wrapDbWriteFailure(e);
-        }
+        DatabaseConnection.executeWrite(conn -> saveKendaraanInternal(conn, k));
     }
 
     public static void deleteKendaraan(String noPlat) {
@@ -71,21 +68,20 @@ public final class RentalRepository {
                      "ON DUPLICATE KEY UPDATE nama=?, no_hp=?, nik=?, alamat=?";
         String nik = Pelanggan.normalizeOptional(p.getNik());
         String alamat = Pelanggan.normalizeOptional(p.getAlamat());
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, p.getIdPelanggan());
-            ps.setString(2, p.getNama());
-            ps.setString(3, p.getNoHP());
-            ps.setString(4, nik);
-            ps.setString(5, alamat);
-            ps.setString(6, p.getNama());
-            ps.setString(7, p.getNoHP());
-            ps.setString(8, nik);
-            ps.setString(9, alamat);
-            ps.executeUpdate();
-        } catch (Exception e) {
-            throw DatabaseConnection.wrapDbWriteFailure(e);
-        }
+        DatabaseConnection.executeWrite(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, p.getIdPelanggan());
+                ps.setString(2, p.getNama());
+                ps.setString(3, p.getNoHP());
+                ps.setString(4, nik);
+                ps.setString(5, alamat);
+                ps.setString(6, p.getNama());
+                ps.setString(7, p.getNoHP());
+                ps.setString(8, nik);
+                ps.setString(9, alamat);
+                ps.executeUpdate();
+            }
+        });
     }
 
     public static void deletePelanggan(String idPelanggan) {
@@ -96,26 +92,25 @@ public final class RentalRepository {
         String sql = "INSERT INTO promo (kode_promo, nama_promo, diskon_persen, min_hari, tanggal_mulai, tanggal_selesai, aktif) " +
                      "VALUES (?, ?, ?, ?, ?, ?, ?) " +
                      "ON DUPLICATE KEY UPDATE nama_promo=?, diskon_persen=?, min_hari=?, tanggal_mulai=?, tanggal_selesai=?, aktif=?";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, p.getKodePromo());
-            ps.setString(2, p.getNamaPromo());
-            ps.setInt(3, p.getDiskonPersen());
-            ps.setInt(4, p.getMinHari());
-            ps.setDate(5, Date.valueOf(p.getTanggalMulai()));
-            ps.setDate(6, Date.valueOf(p.getTanggalSelesai()));
-            ps.setInt(7, p.isAktif() ? 1 : 0);
+        DatabaseConnection.executeWrite(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, p.getKodePromo());
+                ps.setString(2, p.getNamaPromo());
+                ps.setInt(3, p.getDiskonPersen());
+                ps.setInt(4, p.getMinHari());
+                ps.setDate(5, Date.valueOf(p.getTanggalMulai()));
+                ps.setDate(6, Date.valueOf(p.getTanggalSelesai()));
+                ps.setInt(7, p.isAktif() ? 1 : 0);
 
-            ps.setString(8, p.getNamaPromo());
-            ps.setInt(9, p.getDiskonPersen());
-            ps.setInt(10, p.getMinHari());
-            ps.setDate(11, Date.valueOf(p.getTanggalMulai()));
-            ps.setDate(12, Date.valueOf(p.getTanggalSelesai()));
-            ps.setInt(13, p.isAktif() ? 1 : 0);
-            ps.executeUpdate();
-        } catch (Exception e) {
-            throw DatabaseConnection.wrapDbWriteFailure(e);
-        }
+                ps.setString(8, p.getNamaPromo());
+                ps.setInt(9, p.getDiskonPersen());
+                ps.setInt(10, p.getMinHari());
+                ps.setDate(11, Date.valueOf(p.getTanggalMulai()));
+                ps.setDate(12, Date.valueOf(p.getTanggalSelesai()));
+                ps.setInt(13, p.isAktif() ? 1 : 0);
+                ps.executeUpdate();
+            }
+        });
     }
 
     public static void deletePromo(String kodePromo) {
@@ -126,7 +121,7 @@ public final class RentalRepository {
         String sql = "INSERT INTO transaksi (id_transaksi, id_pelanggan, no_plat, tanggal_mulai, lama_sewa, tarif_saat_sewa, kode_promo, diskon_persen, nominal_diskon, status, tanggal_kembali, denda) " +
                      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
                      "ON DUPLICATE KEY UPDATE lama_sewa=?, tarif_saat_sewa=?, kode_promo=?, diskon_persen=?, nominal_diskon=?, status=?, tanggal_kembali=?, denda=?";
-        try (Connection conn = DatabaseConnection.getConnection()) {
+        DatabaseConnection.executeWrite(conn -> {
             conn.setAutoCommit(false);
             try {
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -163,9 +158,7 @@ public final class RentalRepository {
                 }
                 throw inner;
             }
-        } catch (Exception e) {
-            throw DatabaseConnection.wrapDbWriteFailure(e);
-        }
+        });
     }
 
     public static void deleteTransaksi(String idTransaksi) {

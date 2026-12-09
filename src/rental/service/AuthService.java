@@ -61,8 +61,15 @@ public final class AuthService {
                 if (updated <= 0) {
                     throw new IllegalStateException("Akun admin '" + trimmedUser + "' tidak ditemukan di database.");
                 }
-                return true;
             }
+            DatabaseConnection.mirrorToSecondary(mirrorConn -> {
+                try (PreparedStatement mps = mirrorConn.prepareStatement(sql)) {
+                    mps.setString(1, hashedNew);
+                    mps.setString(2, trimmedUser);
+                    mps.executeUpdate();
+                }
+            });
+            return true;
         } catch (SQLException e) {
             throw new IllegalStateException("Gagal menyimpan perubahan password ke database MySQL: " + e.getMessage(), e);
         }
@@ -115,13 +122,21 @@ public final class AuthService {
                 }
 
                 // Auto-upgrade hash SHA-256 lawas / plain-text ke PBKDF2 bersalt
+                String upgradedHash = hashPassword(password);
                 String upgradeSql = "UPDATE admin SET password = ? WHERE username = ?";
                 try (PreparedStatement ups = conn.prepareStatement(upgradeSql)) {
-                    ups.setString(1, hashPassword(password));
+                    ups.setString(1, upgradedHash);
                     ups.setString(2, trimmedUser);
                     ups.executeUpdate();
                 } catch (SQLException ignored) {
                 }
+                DatabaseConnection.mirrorToSecondary(mirrorConn -> {
+                    try (PreparedStatement mps = mirrorConn.prepareStatement(upgradeSql)) {
+                        mps.setString(1, upgradedHash);
+                        mps.setString(2, trimmedUser);
+                        mps.executeUpdate();
+                    }
+                });
                 return true;
             }
         }

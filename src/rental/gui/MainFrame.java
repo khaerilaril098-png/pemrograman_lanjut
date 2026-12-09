@@ -372,7 +372,7 @@ public final class MainFrame extends JFrame {
 
         String activePort = DatabaseConnection.getActivePort();
         JLabel lblDbBadge = AppTheme.createPillLabel(
-                activePort != null ? "MySQL :" + activePort : "MySQL Offline",
+                activePort != null ? "MySQL :" + activePort.replace(" + ", " + :") : "MySQL Offline",
                 activePort != null ? new Color(209, 250, 229) : new Color(254, 226, 226),
                 activePort != null ? new Color(6, 95, 70) : new Color(153, 27, 27)
         );

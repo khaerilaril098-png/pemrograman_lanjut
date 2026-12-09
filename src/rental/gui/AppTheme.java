@@ -543,7 +543,8 @@ public class AppTheme {
         }
     }
 
-    public static class CustomColorButton extends JButton {
+    public static final class CustomColorButton extends JButton {
+        private static final long serialVersionUID = 1L;
         private final Color normalBg;
         private final Color hoverBg;
         private final Color borderCol;
@@ -618,7 +619,8 @@ public class AppTheme {
         }
     }
 
-    public static class RoundedPanel extends JPanel {
+    public static final class RoundedPanel extends JPanel {
+        private static final long serialVersionUID = 1L;
         private final int radius;
         private Color borderColor;
         private int borderThickness = 1;
@@ -695,6 +697,7 @@ public class AppTheme {
     }
 
     public static class RoundedBorder extends AbstractBorder {
+        private static final long serialVersionUID = 1L;
         private final int radius;
         private final Color color;
         private final int thickness;
@@ -1038,6 +1041,7 @@ public class AppTheme {
     }
 
     private static class RowActionCell extends AbstractCellEditor implements TableCellRenderer, TableCellEditor {
+        private static final long serialVersionUID = 1L;
         private final JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 0));
         private final JPanel wrapper = new JPanel(new GridBagLayout());
         private int editingRow = -1;

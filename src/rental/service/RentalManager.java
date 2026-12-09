@@ -38,15 +38,15 @@ public class RentalManager {
     }
 
     public boolean loginAdmin(String username, String password) {
-        return DatabaseHelper.validateAdmin(username, password);
+        return AuthService.validateAdmin(username, password);
     }
 
     public String getAdminFullName(String username) {
-        return DatabaseHelper.getAdminFullName(username);
+        return AuthService.getAdminFullName(username);
     }
 
     public boolean ubahPasswordAdmin(String username, String oldPass, String newPass) {
-        return DatabaseHelper.updateAdminPassword(username, oldPass, newPass);
+        return AuthService.updateAdminPassword(username, oldPass, newPass);
     }
 
     public void tambahKendaraan(Kendaraan k) {
@@ -55,12 +55,12 @@ public class RentalManager {
                 throw new IllegalArgumentException("Nomor plat kendaraan sudah terdaftar!");
             }
         }
-        DatabaseHelper.saveKendaraan(k);
+        RentalRepository.saveKendaraan(k);
         daftarKendaraan.add(k);
     }
 
     public void updateKendaraan(Kendaraan k) {
-        DatabaseHelper.saveKendaraan(k);
+        RentalRepository.saveKendaraan(k);
     }
 
     public void tambahPelanggan(Pelanggan p) {
@@ -69,12 +69,12 @@ public class RentalManager {
                 throw new IllegalArgumentException("ID Pelanggan sudah terdaftar!");
             }
         }
-        DatabaseHelper.savePelanggan(p);
+        RentalRepository.savePelanggan(p);
         daftarPelanggan.add(p);
     }
 
     public void updatePelanggan(Pelanggan p) {
-        DatabaseHelper.savePelanggan(p);
+        RentalRepository.savePelanggan(p);
     }
 
     public void tambahPromo(PromoDiskon promo) {
@@ -83,12 +83,12 @@ public class RentalManager {
                 throw new IllegalArgumentException("Kode promo sudah terdaftar!");
             }
         }
-        DatabaseHelper.savePromo(promo);
+        RentalRepository.savePromo(promo);
         daftarPromo.add(promo);
     }
 
     public void updatePromo(PromoDiskon promo) {
-        DatabaseHelper.savePromo(promo);
+        RentalRepository.savePromo(promo);
     }
 
     public PromoDiskon cariPromo(String kodePromo) {
@@ -101,7 +101,7 @@ public class RentalManager {
 
     public void hapusPromo(String kodePromo) {
         PromoDiskon promo = cariPromo(kodePromo);
-        DatabaseHelper.deletePromo(promo.getKodePromo());
+        RentalRepository.deletePromo(promo.getKodePromo());
         daftarPromo.remove(promo);
     }
 
@@ -187,7 +187,7 @@ public class RentalManager {
                 k.getTarifPerHari(), kodePromo, diskonPersen, true);
         trx.mulaiRental();
         try {
-            DatabaseHelper.saveTransaksi(trx);
+            RentalRepository.saveTransaksi(trx);
             daftarTransaksi.add(trx);
             return trx;
         } catch (RuntimeException e) {
@@ -197,7 +197,7 @@ public class RentalManager {
     }
 
     public void updateTransaksi(TransaksiRental t) {
-        DatabaseHelper.saveTransaksi(t);
+        RentalRepository.saveTransaksi(t);
     }
 
     public void prosesPengembalian(String idTrx, LocalDate tanggalKembali, long denda) {
@@ -210,7 +210,7 @@ public class RentalManager {
                 : denda;
         t.prosesPengembalian(tglKembaliEfektif, finalDenda);
         try {
-            DatabaseHelper.saveTransaksi(t);
+            RentalRepository.saveTransaksi(t);
         } catch (RuntimeException e) {
             t.muatStatusDariDb("AKTIF", prevTglKembali, prevDenda);
             throw e;
@@ -243,7 +243,7 @@ public class RentalManager {
                 throw new IllegalStateException("Kendaraan masih tercatat dalam riwayat transaksi.");
             }
         }
-        DatabaseHelper.deleteKendaraan(noPlat);
+        RentalRepository.deleteKendaraan(noPlat);
         daftarKendaraan.remove(kendaraan);
     }
 
@@ -254,7 +254,7 @@ public class RentalManager {
                 throw new IllegalStateException("Pelanggan masih tercatat dalam riwayat transaksi.");
             }
         }
-        DatabaseHelper.deletePelanggan(idPelanggan);
+        RentalRepository.deletePelanggan(idPelanggan);
         daftarPelanggan.remove(pelanggan);
     }
 
@@ -271,13 +271,13 @@ public class RentalManager {
         if (!"SELESAI".equals(transaksi.getStatus())) {
             throw new IllegalStateException("Transaksi aktif tidak dapat dihapus. Proses pengembalian terlebih dahulu.");
         }
-        DatabaseHelper.deleteTransaksi(idTransaksi);
+        RentalRepository.deleteTransaksi(idTransaksi);
         daftarTransaksi.remove(transaksi);
     }
 
     public boolean loadFromDatabaseIfAvailable() {
         try {
-            DatabaseHelper.LoadedData data = DatabaseHelper.loadAll();
+            RentalRepository.LoadedData data = RentalRepository.loadAll();
             daftarKendaraan = data.kendaraan();
             daftarPelanggan = data.pelanggan();
             daftarPromo = data.promo();

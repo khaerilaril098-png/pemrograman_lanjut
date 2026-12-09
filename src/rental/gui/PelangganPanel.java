@@ -11,9 +11,11 @@ import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.Locale;
+import java.util.function.Supplier;
 
-public class PelangganPanel extends JPanel {
-    private final RentalManager manager;
+public final class PelangganPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
+    private final transient RentalManager manager;
     private final DefaultTableModel tableModel;
     private final JTable table;
     private final JTextField txtSearch;
@@ -160,9 +162,6 @@ public class PelangganPanel extends JPanel {
 
         String id = (String) tableModel.getValueAt(row, 0);
         Pelanggan p = manager.cariPelanggan(id);
-        if (p == null) {
-            return;
-        }
         openPelangganDialog(p);
     }
 
@@ -180,14 +179,15 @@ public class PelangganPanel extends JPanel {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.anchor = GridBagConstraints.WEST;
 
-        final JTextField txtId;
+        final Supplier<String> idSupplier;
         JComponent idComponent;
         if (existing != null) {
-            txtId = null;
+            idSupplier = existing::getIdPelanggan;
             idComponent = AppTheme.createReadOnlyValueLabel(existing.getIdPelanggan());
         } else {
-            txtId = AppTheme.createStyledTextField(18);
+            JTextField txtId = AppTheme.createStyledTextField(18);
             txtId.setText(manager.generateNextPelangganId());
+            idSupplier = () -> txtId.getText().trim();
             idComponent = txtId;
         }
 
@@ -229,7 +229,7 @@ public class PelangganPanel extends JPanel {
                     manager.updatePelanggan(existing);
                     JOptionPane.showMessageDialog(dlg, "Data pelanggan berhasil diperbarui!", "Sukses", JOptionPane.INFORMATION_MESSAGE);
                 } else {
-                    String id = txtId.getText().trim();
+                    String id = idSupplier.get();
                     manager.tambahPelanggan(new Pelanggan(id, nama, hp, nik, alamat));
                     JOptionPane.showMessageDialog(dlg, "Pelanggan berhasil didaftarkan!", "Sukses", JOptionPane.INFORMATION_MESSAGE);
                 }

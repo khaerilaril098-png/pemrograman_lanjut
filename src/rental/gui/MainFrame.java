@@ -1,7 +1,7 @@
 package rental.gui;
 
 import rental.config.AppConfig;
-import rental.service.DatabaseHelper;
+import rental.service.DatabaseConnection;
 import rental.service.RentalManager;
 
 import javax.swing.*;
@@ -15,8 +15,9 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-public class MainFrame extends JFrame {
-    private final RentalManager manager;
+public final class MainFrame extends JFrame {
+    private static final long serialVersionUID = 1L;
+    private final transient RentalManager manager;
     private final String currentUsername;
     private final String currentAdminName;
 
@@ -30,7 +31,7 @@ public class MainFrame extends JFrame {
     private final PromoPanel promoPanel;
     private final TransaksiPanel transaksiPanel;
 
-    private final Map<String, SidebarButton> navButtons = new LinkedHashMap<>();
+    private final transient Map<String, SidebarButton> navButtons = new LinkedHashMap<>();
     private final JLabel lblPageTitle = new JLabel("Dashboard");
 
     public MainFrame(RentalManager manager, String username, String adminName) {
@@ -300,7 +301,7 @@ public class MainFrame extends JFrame {
         lbl.setFont(new Font("Segoe UI", Font.BOLD, 11));
         lbl.setForeground(new Color(148, 180, 225));
         lbl.setBorder(new EmptyBorder(0, 6, 10, 0));
-        lbl.setAlignmentX(JLabel.LEFT_ALIGNMENT);
+        lbl.setAlignmentX(Component.LEFT_ALIGNMENT);
         return lbl;
     }
 
@@ -369,7 +370,7 @@ public class MainFrame extends JFrame {
         lblDate.setForeground(AppTheme.TEXT_MUTED);
         lblDate.setBorder(new EmptyBorder(0, 0, 0, 4));
 
-        String activePort = DatabaseHelper.getActivePort();
+        String activePort = DatabaseConnection.getActivePort();
         JLabel lblDbBadge = AppTheme.createPillLabel(
                 activePort != null ? "MySQL :" + activePort : "MySQL Offline",
                 activePort != null ? new Color(209, 250, 229) : new Color(254, 226, 226),
@@ -392,6 +393,7 @@ public class MainFrame extends JFrame {
      * sehingga teks menu selalu tampil putih terang di atas warna biru tua/cerah.
      */
     private static class SidebarButton extends JButton {
+        private static final long serialVersionUID = 1L;
         private final String pageHeader;
         private boolean active = false;
         private boolean hovered = false;

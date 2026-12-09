@@ -7,7 +7,7 @@ CREATE DATABASE IF NOT EXISTS `rental_bormmm` DEFAULT CHARACTER SET utf8mb4 COLL
 USE `rental_bormmm`;
 
 -- 1. Tabel Admin untuk Login
--- Catatan: password plain-text awal otomatis di-upgrade ke hash SHA-256 saat login pertama via DatabaseHelper.validateAdmin
+-- Catatan: password plain-text awal otomatis di-upgrade ke hash PBKDF2 bersalt saat login pertama via AuthService.validateAdmin
 DROP TABLE IF EXISTS `transaksi`;
 DROP TABLE IF EXISTS `promo`;
 DROP TABLE IF EXISTS `admin`;

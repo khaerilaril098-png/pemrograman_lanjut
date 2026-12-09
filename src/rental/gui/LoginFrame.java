@@ -10,8 +10,9 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.Locale;
 
-public class LoginFrame extends JFrame {
-    private final RentalManager manager;
+public final class LoginFrame extends JFrame {
+    private static final long serialVersionUID = 1L;
+    private final transient RentalManager manager;
     private final JTextField txtUsername = new JTextField("");
     private final JPasswordField txtPassword = new JPasswordField("");
 

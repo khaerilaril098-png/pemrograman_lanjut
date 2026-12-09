@@ -2,7 +2,7 @@ package rental;
 
 import rental.gui.AppTheme;
 import rental.gui.LoginFrame;
-import rental.service.DatabaseHelper;
+import rental.service.DatabaseConnection;
 import rental.service.RentalManager;
 
 import javax.swing.*;
@@ -28,7 +28,7 @@ public class Main {
                 StringBuilder msg = new StringBuilder();
                 msg.append("Tidak dapat terhubung ke database MySQL.\n");
                 msg.append("Pastikan Docker/MySQL sudah dijalankan (jalankan 'docker compose up -d' di folder proyek).\n");
-                String detail = DatabaseHelper.getLastConnectionError();
+                String detail = DatabaseConnection.getLastConnectionError();
                 if (detail != null && !detail.isBlank()) {
                     msg.append("\nDetail: ").append(detail);
                 }

@@ -18,11 +18,11 @@ public abstract class Kendaraan {
             throw new IllegalArgumentException("Nomor plat wajib diisi.");
         }
         this.noPlat = noPlat.trim().toUpperCase(Locale.ROOT);
-        ubahData(merk, tarifPerHari, jenisTransmisi);
+        applyData(merk, tarifPerHari, jenisTransmisi);
         this.tersedia = true;
     }
 
-    private static void validateEditableFields(String merk, long tarifPerHari, String jenisTransmisi) {
+    private void applyData(String merk, long tarifPerHari, String jenisTransmisi) {
         if (merk == null || merk.trim().isEmpty()) {
             throw new IllegalArgumentException("Merk wajib diisi.");
         }
@@ -32,6 +32,9 @@ public abstract class Kendaraan {
         if (jenisTransmisi == null || jenisTransmisi.trim().isEmpty()) {
             throw new IllegalArgumentException("Transmisi wajib diisi.");
         }
+        this.merk = merk.trim();
+        this.tarifPerHari = tarifPerHari;
+        this.jenisTransmisi = jenisTransmisi.trim();
     }
 
     public String getNoPlat() { return noPlat; }
@@ -46,10 +49,7 @@ public abstract class Kendaraan {
     }
 
     public void ubahData(String merk, long tarifPerHari, String jenisTransmisi) {
-        validateEditableFields(merk, tarifPerHari, jenisTransmisi);
-        this.merk = merk.trim();
-        this.tarifPerHari = tarifPerHari;
-        this.jenisTransmisi = jenisTransmisi.trim();
+        applyData(merk, tarifPerHari, jenisTransmisi);
     }
 
     public void tandaiDisewa() { this.tersedia = false; }

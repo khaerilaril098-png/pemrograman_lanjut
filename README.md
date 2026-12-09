@@ -90,7 +90,7 @@ pemrograman_lanjut/
 │       ├── Main.java             # Entry Point & inisialisasi antialiasing
 │       ├── config/               # AppConfig (Pembaca .env & config.properties)
 │       ├── model/                # Kendaraan, Mobil, Motor, Pelanggan, PromoDiskon, TransaksiRental
-│       ├── service/              # RentalManager & DatabaseHelper (Koneksi MySQL)
+│       ├── service/              # DatabaseConnection, AuthService, RentalRepository, RentalManager
 │       └── gui/                  # AppTheme, LoginFrame, MainFrame, DashboardPanel, KasirPanel, KendaraanPanel, PelangganPanel, PromoPanel, TransaksiPanel
 ├── uploads/                      # Folder gambar kendaraan (uploads/kendaraan/)
 ├── .env                          # Variabel environment (DB & Docker)

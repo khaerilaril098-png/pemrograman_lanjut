@@ -11,9 +11,10 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.function.Consumer;
 
-public class DashboardPanel extends JPanel {
-    private final RentalManager manager;
-    private final Consumer<String> onNavigate;
+public final class DashboardPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
+    private final transient RentalManager manager;
+    private final transient Consumer<String> onNavigate;
     private final JLabel lblTotalKendaraan = new JLabel("0");
     private final JLabel lblTersedia = new JLabel("0");
     private final JLabel lblDisewa = new JLabel("0");

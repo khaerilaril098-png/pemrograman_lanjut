@@ -19,9 +19,12 @@ import java.io.IOException;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
-public class KendaraanPanel extends JPanel {
-    private final RentalManager manager;
+public final class KendaraanPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
+    private final transient RentalManager manager;
     private final DefaultTableModel tableModel;
     private final JTable table;
     private final JComboBox<String> cbFilterJenis;
@@ -227,9 +230,6 @@ public class KendaraanPanel extends JPanel {
         }
         String noPlat = (String) tableModel.getValueAt(row, 1);
         Kendaraan k = manager.cariKendaraan(noPlat);
-        if (k == null) {
-            return;
-        }
         showKendaraanDialog(k);
     }
 
@@ -262,12 +262,12 @@ public class KendaraanPanel extends JPanel {
         JTextField txtSpesifik = AppTheme.createStyledTextField(16);
         JComboBox<String> cbTransmisi = AppTheme.createStyledComboBox(new String[]{"Matic", "Manual"});
 
-        final JComboBox<String> cbJenis;
-        final JTextField txtPlat;
+        final BooleanSupplier isMobilSupplier;
+        final Supplier<String> platSupplier;
         int rowIdx = 0;
         if (existing != null) {
-            cbJenis = null;
-            txtPlat = null;
+            isMobilSupplier = () -> existing instanceof Mobil;
+            platSupplier = existing::getNoPlat;
             txtMerk.setText(existing.getMerk());
             txtTarif.setText(String.valueOf(existing.getTarifPerHari()));
             switch (existing) {
@@ -286,8 +286,10 @@ public class KendaraanPanel extends JPanel {
             JLabel lblPlatVal = AppTheme.createReadOnlyValueLabel(existing.getNoPlat() + " (" + existing.getJenis() + ")");
             AppTheme.addFormRow(form, gbc, rowIdx++, AppTheme.createFormLabel("Nomor Plat:"), lblPlatVal);
         } else {
-            cbJenis = AppTheme.createStyledComboBox(new String[]{"Mobil", "Motor"});
-            txtPlat = AppTheme.createStyledTextField(16);
+            JComboBox<String> cbJenis = AppTheme.createStyledComboBox(new String[]{"Mobil", "Motor"});
+            JTextField txtPlat = AppTheme.createStyledTextField(16);
+            isMobilSupplier = () -> "Mobil".equals(cbJenis.getSelectedItem());
+            platSupplier = () -> txtPlat.getText().trim();
             cbJenis.addActionListener(e -> {
                 if ("Mobil".equals(cbJenis.getSelectedItem())) {
                     lblSpesifik.setText("Jumlah Kursi:");
@@ -326,7 +328,9 @@ public class KendaraanPanel extends JPanel {
         lblPreview.setAlignmentX(Component.CENTER_ALIGNMENT);
         lblPreview.setIcon(AppTheme.loadVehicleImageIcon(initialPath, 190, 136));
 
-        String initialFileName = hasInitialPhoto ? new File(initialPath).getName() : "Belum ada foto";
+        String initialFileName = (initialPath != null && !initialPath.trim().isEmpty())
+                ? new File(initialPath).getName()
+                : "Belum ada foto";
         JLabel lblFileName = new JLabel(initialFileName);
         lblFileName.setFont(AppTheme.FONT_SMALL);
         lblFileName.setForeground(AppTheme.TEXT_MUTED);
@@ -419,8 +423,8 @@ public class KendaraanPanel extends JPanel {
                     manager.updateKendaraan(existing);
                     JOptionPane.showMessageDialog(dlg, "Data kendaraan berhasil diperbarui!", "Sukses", JOptionPane.INFORMATION_MESSAGE);
                 } else {
-                    String plat = txtPlat.getText().trim();
-                    Kendaraan baru = "Mobil".equals(cbJenis.getSelectedItem())
+                    String plat = platSupplier.get();
+                    Kendaraan baru = isMobilSupplier.getAsBoolean()
                             ? new Mobil(plat, merk, tarif, spesifik, transmisi)
                             : new Motor(plat, merk, tarif, spesifik, transmisi);
                     if (selectedImageFile.get() != null) {
@@ -454,9 +458,6 @@ public class KendaraanPanel extends JPanel {
         }
         String noPlat = (String) tableModel.getValueAt(row, 1);
         Kendaraan k = manager.cariKendaraan(noPlat);
-        if (k == null) {
-            return;
-        }
 
         JDialog dlg = new JDialog(SwingUtilities.getWindowAncestor(this), "Detail Kendaraan - " + k.getNoPlat(), Dialog.ModalityType.APPLICATION_MODAL);
         dlg.setLayout(new BorderLayout());

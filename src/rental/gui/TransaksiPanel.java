@@ -21,8 +21,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-public class TransaksiPanel extends JPanel {
-    private final RentalManager manager;
+public final class TransaksiPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
+    private final transient RentalManager manager;
     private final DefaultTableModel tableModel;
     private final JTable table;
     private final JComboBox<String> cbFilterStatus;

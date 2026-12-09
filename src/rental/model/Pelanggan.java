@@ -12,7 +12,7 @@ public class Pelanggan {
             throw new IllegalArgumentException("ID Pelanggan wajib diisi.");
         }
         this.idPelanggan = idPelanggan.trim();
-        ubahData(nama, noHP, nik, alamat);
+        applyData(nama, noHP, nik, alamat);
     }
 
     public static String normalizeOptional(String value) {
@@ -26,6 +26,10 @@ public class Pelanggan {
     public String getAlamat() { return alamat; }
 
     public void ubahData(String nama, String noHP, String nik, String alamat) {
+        applyData(nama, noHP, nik, alamat);
+    }
+
+    private void applyData(String nama, String noHP, String nik, String alamat) {
         if (nama == null || nama.trim().isEmpty() || noHP == null || noHP.trim().isEmpty()) {
             throw new IllegalArgumentException("Nama dan Nomor HP Pelanggan wajib diisi.");
         }

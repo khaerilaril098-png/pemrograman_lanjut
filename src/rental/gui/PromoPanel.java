@@ -16,8 +16,9 @@ import java.util.Locale;
  * Panel manajemen promo dan diskon berjangka waktu (berdasarkan rentang tanggal
  * dan syarat minimal durasi sewa).
  */
-public class PromoPanel extends JPanel {
-    private final RentalManager manager;
+public final class PromoPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
+    private final transient RentalManager manager;
     private final DefaultTableModel tableModel;
     private final JTable table;
     private final JTextField txtSearch;

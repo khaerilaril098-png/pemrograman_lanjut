@@ -21,16 +21,21 @@ public class PromoDiskon {
     private boolean aktif;
 
     public PromoDiskon(String kodePromo, String namaPromo, int diskonPersen, int minHari,
-                       LocalDate tanggalMulai, LocalDate tanggalSelesai, boolean aktif) {
+                    LocalDate tanggalMulai, LocalDate tanggalSelesai, boolean aktif) {
         if (kodePromo == null || kodePromo.trim().isEmpty()) {
             throw new IllegalArgumentException("Kode promo wajib diisi.");
         }
         this.kodePromo = kodePromo.trim().toUpperCase(Locale.ROOT);
-        ubahData(namaPromo, diskonPersen, minHari, tanggalMulai, tanggalSelesai, aktif);
+        applyData(namaPromo, diskonPersen, minHari, tanggalMulai, tanggalSelesai, aktif);
     }
 
     public void ubahData(String namaPromo, int diskonPersen, int minHari,
-                         LocalDate tanggalMulai, LocalDate tanggalSelesai, boolean aktif) {
+                        LocalDate tanggalMulai, LocalDate tanggalSelesai, boolean aktif) {
+        applyData(namaPromo, diskonPersen, minHari, tanggalMulai, tanggalSelesai, aktif);
+    }
+
+    private void applyData(String namaPromo, int diskonPersen, int minHari,
+                        LocalDate tanggalMulai, LocalDate tanggalSelesai, boolean aktif) {
         if (namaPromo == null || namaPromo.trim().isEmpty()) {
             throw new IllegalArgumentException("Nama promo wajib diisi.");
         }

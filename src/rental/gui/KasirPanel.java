@@ -19,8 +19,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-public class KasirPanel extends JPanel {
-    private final RentalManager manager;
+public final class KasirPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
+    private final transient RentalManager manager;
 
     // Filter katalog
     private final JTextField txtSearch;
@@ -32,7 +33,7 @@ public class KasirPanel extends JPanel {
     private boolean filterSingleRow = false;
 
     // Checkout / Kasir state
-    private Kendaraan selectedKendaraan;
+    private transient Kendaraan selectedKendaraan;
     private final JLabel lblNextTrxId = AppTheme.createPillLabel("TRX-01", AppTheme.PRIMARY_LIGHT, AppTheme.PRIMARY);
     private final JLabel lblSelectedPhoto = new JLabel();
     private final JLabel lblSelectedMerk = new JLabel("Belum ada unit dipilih");
@@ -82,7 +83,7 @@ public class KasirPanel extends JPanel {
     private final JLabel lblKembalian = new JLabel("Kembalian: -");
     private boolean updatingPromoCombo = false;
 
-    private final DateTimeFormatter dateFmt = DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.forLanguageTag("id-ID"));
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.forLanguageTag("id-ID"));
 
     public KasirPanel(RentalManager manager, Runnable onOpenTransaksi) {
         this.manager = manager;
@@ -705,7 +706,7 @@ public class KasirPanel extends JPanel {
         int durasi = parsePositiveInt(txtDurasi.getText(), 0);
         if (durasi > 0) {
             LocalDate kembali = LocalDate.now().plusDays(durasi);
-            lblTglKembali.setText("Rencana Kembali: " + kembali.format(dateFmt));
+            lblTglKembali.setText("Rencana Kembali: " + kembali.format(DATE_FMT));
         } else {
             lblTglKembali.setText("Masukkan durasi minimal 1 hari");
         }
@@ -981,6 +982,7 @@ public class KasirPanel extends JPanel {
     }
 
     private static class ScrollablePanel extends JPanel implements Scrollable {
+        private static final long serialVersionUID = 1L;
         ScrollablePanel() {
             super();
         }

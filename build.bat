@@ -1,5 +1,5 @@
 @echo off
-title Build Rental Bormmm GUI + XAMPP Support
+title Build Rental Bormmm GUI (MySQL Edition)
 cd /d "%~dp0"
 echo ========================================================
 echo        MEMBANGUN RENTAL BORMMM JAVA SWING GUI
@@ -22,7 +22,7 @@ echo [3/4] Mengompilasi kode sumber Java (UTF-8)...
 javac -encoding UTF-8 -cp "lib\mysql-connector-j.jar" -d bin -sourcepath src src\rental\Main.java src\rental\config\*.java src\rental\model\*.java src\rental\service\*.java src\rental\gui\*.java
 if %errorlevel% neq 0 (
     echo [ERROR] Kompilasi gagal!
-    pause
+    if /i not "%~1"=="--nopause" pause
     exit /b %errorlevel%
 )
 
@@ -35,4 +35,4 @@ echo File RentalBormmm.jar siap dijalankan.
 echo Jalankan 'run.bat' untuk membuka aplikasi.
 echo ========================================================
 echo.
-pause
+if /i not "%~1"=="--nopause" pause

@@ -1,20 +1,27 @@
 services:
   mysql:
     image: mysql:8.4
-    container_name: rental-bormmm-db
+    container_name: rental-bormmm-swing-db
     restart: unless-stopped
     environment:
       MYSQL_ALLOW_EMPTY_PASSWORD: ${MYSQL_ALLOW_EMPTY_PASSWORD:-yes}
       MYSQL_DATABASE: ${DB_NAME:-rental_bormmm}
+      TZ: Asia/Makassar
     ports:
       - "${DOCKER_DB_PORT:-3308}:3306"
     volumes:
       - ./database.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
       - rental_bormmm_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
 
   phpmyadmin:
     image: phpmyadmin:latest
-    container_name: rental-bormmm-pma
+    container_name: rental-bormmm-swing-pma
     restart: unless-stopped
     environment:
       PMA_HOST: mysql
@@ -22,7 +29,8 @@ services:
     ports:
       - "${PMA_PORT:-8080}:80"
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
 
 volumes:
   rental_bormmm_data:

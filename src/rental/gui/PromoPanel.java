@@ -17,9 +17,6 @@ import java.util.Locale;
  * dan syarat minimal durasi sewa).
  */
 public class PromoPanel extends JPanel {
-    private static final Color TABLE_GRID_COLOR = new Color(220, 229, 240);
-    private static final Color TABLE_ALT_ROW = new Color(248, 250, 252);
-
     private final RentalManager manager;
     private final DefaultTableModel tableModel;
     private final JTable table;
@@ -33,17 +30,9 @@ public class PromoPanel extends JPanel {
         setBorder(new EmptyBorder(20, 24, 24, 24));
 
         // Top Panel
-        JPanel topPanel = new JPanel(new BorderLayout(10, 10));
-        topPanel.setBackground(AppTheme.BG_LIGHT);
-
-        JLabel title = new JLabel("Daftar Promo & Diskon");
-        title.setFont(AppTheme.FONT_TITLE);
-        title.setForeground(AppTheme.PRIMARY_DARK);
-        topPanel.add(title, BorderLayout.WEST);
-
         JButton btnTambah = AppTheme.createButton("+ Tambah Promo", AppTheme.PRIMARY, Color.WHITE);
         btnTambah.addActionListener(e -> showPromoDialog(null));
-        topPanel.add(btnTambah, BorderLayout.EAST);
+        JPanel topPanel = AppTheme.createPageHeader("Daftar Promo & Diskon", btnTambah);
 
         // Filter Card
         JPanel filterCard = AppTheme.createCardPanel(new Insets(12, 16, 12, 16));
@@ -60,10 +49,7 @@ public class PromoPanel extends JPanel {
         txtSearch = AppTheme.createStyledTextField(16);
         txtSearch.setMinimumSize(new Dimension(180, 34));
         txtSearch.setPreferredSize(new Dimension(240, 34));
-        txtSearch.addKeyListener(new java.awt.event.KeyAdapter() {
-            @Override
-            public void keyReleased(java.awt.event.KeyEvent evt) { refreshTable(); }
-        });
+        AppTheme.onTextChange(txtSearch, this::refreshTable);
         fgbc.gridx = 1;
         fgbc.weightx = 1.0;
         fgbc.fill = GridBagConstraints.HORIZONTAL;
@@ -83,10 +69,7 @@ public class PromoPanel extends JPanel {
         fgbc.insets = new Insets(0, 0, 0, 10);
         filterCard.add(cbFilterStatus, fgbc);
 
-        JButton btnReset = AppTheme.createOutlineButton("Reset", AppTheme.PRIMARY, AppTheme.PRIMARY_DARK);
-        btnReset.setBorder(new EmptyBorder(6, 12, 6, 12));
-        btnReset.setPreferredSize(new Dimension(76, 34));
-        btnReset.addActionListener(e -> {
+        JButton btnReset = AppTheme.createResetButton(() -> {
             txtSearch.setText("");
             cbFilterStatus.setSelectedIndex(0);
             refreshTable();
@@ -119,24 +102,9 @@ public class PromoPanel extends JPanel {
                 SwingConstants.CENTER, SwingConstants.LEFT, SwingConstants.CENTER,
                 SwingConstants.CENTER, SwingConstants.CENTER, SwingConstants.CENTER, SwingConstants.CENTER
         };
-        table.getTableHeader().setDefaultRenderer(new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable t, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
-                JLabel lbl = (JLabel) super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, col);
-                lbl.setOpaque(true);
-                lbl.setBackground(AppTheme.PRIMARY);
-                lbl.setForeground(Color.WHITE);
-                lbl.setFont(AppTheme.FONT_BOLD);
-                lbl.setHorizontalAlignment(col >= 0 && col < aligns.length ? aligns[col] : SwingConstants.LEFT);
-                lbl.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createMatteBorder(0, 0, 2, 1, AppTheme.PRIMARY_DARK),
-                        new EmptyBorder(0, 10, 0, 10)
-                ));
-                return lbl;
-            }
-        });
+        AppTheme.applyHeaderAlignments(table, aligns);
 
-        DefaultTableCellRenderer centerRenderer = createAlignedRenderer(SwingConstants.CENTER);
+        DefaultTableCellRenderer centerRenderer = AppTheme.createCellRenderer(SwingConstants.CENTER);
         table.getColumnModel().getColumn(0).setCellRenderer(centerRenderer);
         table.getColumnModel().getColumn(2).setCellRenderer(centerRenderer);
         table.getColumnModel().getColumn(3).setCellRenderer(centerRenderer);
@@ -152,38 +120,10 @@ public class PromoPanel extends JPanel {
                 "Hapus Promo"
         );
 
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createLineBorder(TABLE_GRID_COLOR));
-        scroll.getViewport().setBackground(Color.WHITE);
-        tableCard.add(scroll, BorderLayout.CENTER);
+        tableCard.add(AppTheme.createTableScrollPane(table), BorderLayout.CENTER);
 
         add(tableCard, BorderLayout.CENTER);
         refreshTable();
-    }
-
-    private static DefaultTableCellRenderer createAlignedRenderer(int alignment) {
-        return new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable t, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
-                JLabel c = (JLabel) super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, col);
-                c.setOpaque(true);
-                c.setHorizontalAlignment(alignment);
-                if (isSelected) {
-                    c.setBackground(AppTheme.PRIMARY_LIGHT);
-                    c.setForeground(AppTheme.PRIMARY_DARK);
-                    c.setFont(AppTheme.FONT_BOLD);
-                } else {
-                    c.setBackground(row % 2 == 0 ? Color.WHITE : TABLE_ALT_ROW);
-                    c.setForeground(AppTheme.TEXT_PRIMARY);
-                    c.setFont(AppTheme.FONT_BODY);
-                }
-                c.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createMatteBorder(0, 0, 1, 1, TABLE_GRID_COLOR),
-                        new EmptyBorder(0, 10, 0, 10)
-                ));
-                return c;
-            }
-        };
     }
 
     private static DefaultTableCellRenderer createPromoStatusPillRenderer() {
@@ -192,8 +132,8 @@ public class PromoPanel extends JPanel {
             public Component getTableCellRendererComponent(JTable t, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
                 JPanel cell = new JPanel(new GridBagLayout());
                 cell.setOpaque(true);
-                cell.setBackground(isSelected ? AppTheme.PRIMARY_LIGHT : (row % 2 == 0 ? Color.WHITE : TABLE_ALT_ROW));
-                cell.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, TABLE_GRID_COLOR));
+                cell.setBackground(isSelected ? AppTheme.PRIMARY_LIGHT : (row % 2 == 0 ? Color.WHITE : AppTheme.TABLE_ALT_ROW));
+                cell.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, AppTheme.TABLE_GRID_COLOR));
 
                 String status = value != null ? value.toString() : "";
                 Color bg;
@@ -223,9 +163,7 @@ public class PromoPanel extends JPanel {
     }
 
     public final void refreshTable() {
-        if (table.isEditing()) {
-            table.getCellEditor().cancelCellEditing();
-        }
+        AppTheme.cancelEditing(table);
         tableModel.setRowCount(0);
         String search = txtSearch.getText().trim().toLowerCase(Locale.ROOT);
         String statusFilter = (String) cbFilterStatus.getSelectedItem();
@@ -261,9 +199,9 @@ public class PromoPanel extends JPanel {
 
     private void showPromoDialog(PromoDiskon existing) {
         JDialog dlg = new JDialog(
-                (Frame) SwingUtilities.getWindowAncestor(this),
+                SwingUtilities.getWindowAncestor(this),
                 existing != null ? "Edit Promo - " + existing.getKodePromo() : "Tambah Promo & Diskon Baru",
-                true
+                Dialog.ModalityType.APPLICATION_MODAL
         );
         dlg.setLayout(new BorderLayout());
         dlg.getContentPane().setBackground(Color.WHITE);
@@ -306,17 +244,14 @@ public class PromoPanel extends JPanel {
             chkAktif.setSelected(true);
         }
 
-        addFormRow(form, gbc, 0, AppTheme.createFormLabel("Kode Promo:"), txtKode);
-        addFormRow(form, gbc, 1, AppTheme.createFormLabel("Nama Program Promo:"), txtNama);
-        addFormRow(form, gbc, 2, AppTheme.createFormLabel("Diskon (%):"), txtDiskon);
-        addFormRow(form, gbc, 3, AppTheme.createFormLabel("Minimal Durasi (Hari):"), txtMinHari);
-        addFormRow(form, gbc, 4, AppTheme.createFormLabel("Tanggal Mulai (YYYY-MM-DD):"), txtTglMulai);
-        addFormRow(form, gbc, 5, AppTheme.createFormLabel("Tanggal Selesai (YYYY-MM-DD):"), txtTglSelesai);
-        addFormRow(form, gbc, 6, AppTheme.createFormLabel("Status Aktivasi:"), chkAktif);
+        AppTheme.addFormRow(form, gbc, 0, "Kode Promo:", txtKode);
+        AppTheme.addFormRow(form, gbc, 1, "Nama Program Promo:", txtNama);
+        AppTheme.addFormRow(form, gbc, 2, "Diskon (%):", txtDiskon);
+        AppTheme.addFormRow(form, gbc, 3, "Minimal Durasi (Hari):", txtMinHari);
+        AppTheme.addFormRow(form, gbc, 4, "Tanggal Mulai (YYYY-MM-DD):", txtTglMulai);
+        AppTheme.addFormRow(form, gbc, 5, "Tanggal Selesai (YYYY-MM-DD):", txtTglSelesai);
+        AppTheme.addFormRow(form, gbc, 6, "Status Aktivasi:", chkAktif);
 
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 12));
-        btnPanel.setBackground(new Color(248, 250, 252));
-        btnPanel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_COLOR));
         JButton btnBatal = AppTheme.createOutlineButton("Batal", AppTheme.BORDER_COLOR, AppTheme.TEXT_PRIMARY);
         JButton btnSimpan = AppTheme.createButton(existing != null ? "Simpan Perubahan" : "Simpan Promo", AppTheme.PRIMARY, Color.WHITE);
 
@@ -350,45 +285,21 @@ public class PromoPanel extends JPanel {
             }
         });
 
-        btnPanel.add(btnBatal);
-        btnPanel.add(btnSimpan);
-
         dlg.add(form, BorderLayout.CENTER);
-        dlg.add(btnPanel, BorderLayout.SOUTH);
-        dlg.pack();
-        dlg.setSize(new Dimension(Math.max(520, dlg.getPreferredSize().width), dlg.getPreferredSize().height));
-        dlg.setResizable(false);
-        dlg.setLocationRelativeTo(this);
-        dlg.setVisible(true);
-    }
-
-    private void addFormRow(JPanel form, GridBagConstraints gbc, int row, JComponent label, JComponent field) {
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.weightx = 0.0;
-        gbc.insets = new Insets(6, 0, 6, 14);
-        form.add(label, gbc);
-
-        gbc.gridx = 1;
-        gbc.weightx = 1.0;
-        gbc.insets = new Insets(6, 0, 6, 0);
-        form.add(field, gbc);
+        dlg.add(AppTheme.createDialogFooter(btnBatal, btnSimpan), BorderLayout.SOUTH);
+        AppTheme.finishModalDialog(dlg, this, 520, btnSimpan);
     }
 
     private void prosesHapusRow(int row) {
         if (row < 0 || row >= tableModel.getRowCount()) return;
         String kode = (String) tableModel.getValueAt(row, 0);
-        int konfirm = JOptionPane.showConfirmDialog(this,
+        AppTheme.confirmAndDelete(
+                this,
                 "Hapus aturan promo " + kode + "? (Riwayat transaksi lama tetap aman karena memakai snapshot diskon.)",
                 "Konfirmasi Hapus Promo",
-                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-        if (konfirm == JOptionPane.YES_OPTION) {
-            try {
-                manager.hapusPromo(kode);
-                refreshTable();
-            } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Gagal Menghapus", JOptionPane.ERROR_MESSAGE);
-            }
-        }
+                () -> manager.hapusPromo(kode),
+                null,
+                this::refreshTable
+        );
     }
 }

@@ -1,6 +1,6 @@
-# Rental Bormmm - Java Swing GUI + XAMPP MySQL Edition 🚗💨
+# Rental Bormmm - Java Swing GUI (MySQL Edition) 🚗💨
 
-Aplikasi antarmuka grafis (**Java Swing**) untuk sistem manajemen rental kendaraan (**Rental Bormmm Makassar**) dengan tema visual **Biru & Putih** yang bersih, bebas dari karakter/tulisan rusak (*anti-aliasing & UTF-8*), terintegrasi dengan **MySQL XAMPP**, serta dilengkapi dengan **Panel Login Admin**.
+Aplikasi antarmuka grafis (**Java Swing**) untuk sistem manajemen rental kendaraan (**Rental Bormmm Makassar**) dengan tema visual **Biru & Putih** yang bersih, bebas dari karakter/tulisan rusak (*anti-aliasing & UTF-8*), terintegrasi dengan database **MySQL** (melalui **Docker**, **Laragon**, maupun **XAMPP**), serta dilengkapi dengan **Panel Login Admin**.
 
 ---
 
@@ -12,9 +12,9 @@ Aplikasi antarmuka grafis (**Java Swing**) untuk sistem manajemen rental kendara
 
 ---
 
-## 🐳 Opsi Database Menggunakan Docker (Rekomendasi Tanpa XAMPP)
+## 🐳 Opsi Database Menggunakan Docker (Rekomendasi Tanpa XAMPP/Laragon)
 
-Jika laptop Anda memiliki **Docker Desktop**, Anda tidak perlu menginstal atau membuka XAMPP sama sekali:
+Jika laptop Anda memiliki **Docker Desktop**, Anda tidak perlu menginstal atau membuka XAMPP/Laragon sama sekali:
 
 1. **Nyalakan Database:**
    ```bash
@@ -30,20 +30,19 @@ Jika laptop Anda memiliki **Docker Desktop**, Anda tidak perlu menginstal atau m
 
 ---
 
-Ikuti langkah mudah berikut untuk menghubungkan aplikasi ke MySQL di XAMPP:
+## 🛠️ Opsi Database Menggunakan XAMPP / Laragon
 
-### 1. Buka XAMPP Control Panel
-- Buka aplikasi **XAMPP Control Panel** di laptop Anda (biasanya di `C:\xampp\xampp-control.exe` atau melalui menu Start Windows).
+Ikuti langkah mudah berikut untuk menghubungkan aplikasi ke MySQL lokal di XAMPP atau Laragon:
 
-### 2. Jalankan Apache dan MySQL
-- Klik tombol **`Start`** pada baris **MySQL** (hingga berstatus warna hijau / port 3306 aktif).
-- *(Opsional)* Klik tombol **`Start`** pada baris **Apache** jika Anda ingin membuka antarmuka web phpMyAdmin di browser.
+### 1. Jalankan Service MySQL
+- **Laragon:** Buka Laragon dan klik **`Start All`** (atau jalankan service **MySQL** pada port `3306`).
+- **XAMPP:** Buka **XAMPP Control Panel** (`C:\xampp\xampp-control.exe`), lalu klik **`Start`** pada baris **MySQL** (dan opsional **Apache** jika ingin membuka phpMyAdmin web).
 
-### 3. Buat & Impor Database `rental_bormmm`
+### 2. Buat & Impor Database `rental_bormmm`
 Pilih salah satu dari 2 cara termudah berikut:
 
 - **Cara A (Otomatis 1-Klik - Disarankan):**  
-  Cukup klik 2x file **`setup_database.bat`** di folder ini. Script akan otomatis membuat database `rental_bormmm` dan mengimpor seluruh tabel beserta data awal.
+  Cukup klik 2x file **`setup_database.bat`** di folder ini. Script akan otomatis mendeteksi container Docker yang aktif atau MySQL lokal (Laragon/XAMPP/PATH), lalu membuat database `rental_bormmm` dan mengimpor seluruh tabel beserta data awal.
 
 - **Cara B (Manual via phpMyAdmin di Browser):**  
   1. Buka browser dan kunjungi: [http://localhost/phpmyadmin/](http://localhost/phpmyadmin/)
@@ -64,24 +63,25 @@ Pilih salah satu dari 2 cara termudah berikut:
    - Masukkan Username: `admin` dan Password: `admin123`.
    - Klik **Masuk ke Sistem**.
 3. **Mulai Mengelola Rental:**
-   - Dashboard akan menampilkan ringkasan armada, transaksi, dan total pendapatan.
-   - Gunakan menu **Kelola Kendaraan**, **Kelola Pelanggan**, dan **Transaksi Rental** untuk aktivitas operasional.
-   - Untuk keluar, klik tombol **Logout (Keluar)** di bagian bawah sidebar kiri.
+   - **Dashboard** menampilkan ringkasan armada, transaksi aktif, dan total pendapatan.
+   - Gunakan menu operasional **Kasir & Sewa Baru** (`KasirPanel`) dan **Transaksi & Pengembalian** (`TransaksiPanel`), serta menu data master **Data Kendaraan** (`KendaraanPanel`), **Data Pelanggan** (`PelangganPanel`), dan **Promo & Diskon** (`PromoPanel`).
+   - Tersedia juga tombol **Ubah Password** dan **Logout** di bagian bawah sidebar kiri.
 
 ---
 
 ## ⚙️ Konfigurasi Environment & Aplikasi (`.env` & `config.properties`)
 
-Pengaturan koneksi database dan aplikasi kini dipusatkan pada dua file konfigurasi:
-- **`.env`** *(template tersedia di `.env.example`)*: Menyimpan kredensial dan port (`DB_HOST`, `DB_PORT=3306|3308`, `DOCKER_DB_PORT=3308`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `PMA_PORT`, serta akun fallback `DEFAULT_ADMIN_USER` / `DEFAULT_ADMIN_PASS`).
-  - **Auto-deteksi Port (`3306|3308`)**: Aplikasi otomatis mendeteksi database yang aktif dan sudah bermigrasi — baik **Laragon/XAMPP** (`3306`) maupun **Docker** (`3308`) — tanpa bentrok port dan tanpa perlu edit `.env` saat berpindah.
+Pengaturan koneksi database dan aplikasi dipusatkan pada dua file konfigurasi:
+- **`.env`** *(template tersedia di `.env.example`)*: Menyimpan kredensial dan port (`DB_HOST`, `DB_PORT=3308|3306`, `DOCKER_DB_PORT=3308`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `MYSQL_ALLOW_EMPTY_PASSWORD`, `PMA_PORT`).
+  - **Auto-deteksi Port (`3308|3306`)**: Aplikasi memprioritaskan **Docker** (`3308`) dan otomatis fallback ke **Laragon/XAMPP** (`3306`) jika aktif — tanpa bentrok port dan tanpa perlu edit `.env` saat berpindah.
 - **`config.properties`**: Menyimpan pengaturan aplikasi dan parameter JDBC tambahan (`app.name`, `app.address`, `db.useSSL`, `db.allowPublicKeyRetrieval`, `db.serverTimezone`).
 
 ---
 
 ## 🗂️ Struktur File Proyek
 ```text
-pemrograman_lanjut_swing/
+pemrograman_lanjut/
+├── backups/                      # Snapshot backup SQL database
 ├── bin/                          # Bytecode Java (.class)
 ├── lib/
 │   └── mysql-connector-j.jar     # Driver JDBC MySQL
@@ -89,17 +89,19 @@ pemrograman_lanjut_swing/
 │   └── rental/
 │       ├── Main.java             # Entry Point & inisialisasi antialiasing
 │       ├── config/               # AppConfig (Pembaca .env & config.properties)
-│       ├── model/                # Kendaraan, Mobil, Motor, Pelanggan, TransaksiRental
+│       ├── model/                # Kendaraan, Mobil, Motor, Pelanggan, PromoDiskon, TransaksiRental
 │       ├── service/              # RentalManager & DatabaseHelper (Koneksi MySQL)
-│       └── gui/                  # LoginFrame, MainFrame, Dashboard, Kendaraan, Pelanggan, Transaksi
-├── .env                          # Variabel environment (DB, Docker, Admin default)
+│       └── gui/                  # AppTheme, LoginFrame, MainFrame, DashboardPanel, KasirPanel, KendaraanPanel, PelangganPanel, PromoPanel, TransaksiPanel
+├── uploads/                      # Folder gambar kendaraan (uploads/kendaraan/)
+├── .env                          # Variabel environment (DB & Docker)
 ├── .env.example                  # Template variabel environment
+├── .gitignore                    # Daftar file/folder yang diabaikan Git
 ├── config.properties             # Konfigurasi aplikasi & parameter JDBC
 ├── docker-compose.yml            # Konfigurasi kontainer MySQL & phpMyAdmin
 ├── database.sql                  # Skema database & tabel MySQL
-├── setup_database.bat            # Script otomatis impor database ke XAMPP
+├── setup_database.bat            # Script otomatis impor database ke Docker / Laragon / XAMPP
 ├── build.bat                     # Script kompilasi ulang project (UTF-8)
 ├── run.bat                       # Script menjalankan aplikasi
-├── RentalBormmm.jar              # Standalone executable JAR (siap pakai)
+├── RentalBormmm.jar              # Standalone executable JAR (hasil build)
 └── README.md
 ```

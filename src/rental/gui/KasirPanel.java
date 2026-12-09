@@ -8,8 +8,6 @@ import rental.service.RentalManager;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import java.awt.*;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -31,6 +29,7 @@ public class KasirPanel extends JPanel {
     private final JLabel lblTersediaBadge = AppTheme.createPillLabel("0 Unit Tersedia", new Color(209, 250, 229), new Color(6, 95, 70));
     private final JPanel catalogGrid = new JPanel(new GridLayout(0, 2, 12, 12));
     private int currentCatalogCols = 2;
+    private boolean filterSingleRow = false;
 
     // Checkout / Kasir state
     private Kendaraan selectedKendaraan;
@@ -85,10 +84,6 @@ public class KasirPanel extends JPanel {
 
     private final DateTimeFormatter dateFmt = DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.forLanguageTag("id-ID"));
 
-    public KasirPanel(RentalManager manager) {
-        this(manager, null);
-    }
-
     public KasirPanel(RentalManager manager, Runnable onOpenTransaksi) {
         this.manager = manager;
         setLayout(new BorderLayout(16, 14));
@@ -119,77 +114,52 @@ public class KasirPanel extends JPanel {
         }
         headerRow.add(headerRight, BorderLayout.EAST);
 
-        // Filter Card (2 baris rapi agar tidak pernah terpotong hingga lebar minimum 1024px)
-        JPanel filterCard = AppTheme.createCardPanel(new Insets(10, 14, 10, 14));
+        // Filter Card (responsif: 1 baris di layar lebar, 2 baris sejajar di layar sempit)
+        JPanel filterCard = AppTheme.createCardPanel(new Insets(12, 16, 12, 16));
         filterCard.setLayout(new GridBagLayout());
-        GridBagConstraints fgbc = new GridBagConstraints();
-        fgbc.anchor = GridBagConstraints.WEST;
 
-        // Baris 1: Pencarian
-        fgbc.gridx = 0;
-        fgbc.gridy = 0;
-        fgbc.weightx = 0.0;
-        fgbc.fill = GridBagConstraints.NONE;
-        fgbc.insets = new Insets(0, 0, 8, 8);
-        filterCard.add(AppTheme.createFormLabel("Cari:"), fgbc);
+        JLabel lblCari = AppTheme.createFormLabel("Cari:");
+        JLabel lblJenis = AppTheme.createFormLabel("Jenis:");
 
         txtSearch = AppTheme.createStyledTextField(12);
-        txtSearch.setMinimumSize(new Dimension(100, 34));
+        txtSearch.setMinimumSize(new Dimension(120, 34));
         txtSearch.setToolTipText("Cari berdasarkan merk atau nomor plat");
-        txtSearch.getDocument().addDocumentListener(createSimpleDocListener(this::renderCatalogGrid));
-        fgbc.gridx = 1;
-        fgbc.gridy = 0;
-        fgbc.gridwidth = 3;
-        fgbc.weightx = 1.0;
-        fgbc.fill = GridBagConstraints.HORIZONTAL;
-        fgbc.insets = new Insets(0, 0, 8, 0);
-        filterCard.add(txtSearch, fgbc);
+        AppTheme.onTextChange(txtSearch, this::renderCatalogGrid);
 
-        // Baris 2: Filter jenis, ketersediaan, & reset
         cbFilterJenis = AppTheme.createStyledComboBox(new String[]{"Semua Jenis", "Mobil", "Motor"});
-        cbFilterJenis.setPreferredSize(new Dimension(112, 34));
-        cbFilterJenis.setMinimumSize(new Dimension(108, 34));
+        cbFilterJenis.setPreferredSize(new Dimension(138, 34));
+        cbFilterJenis.setMinimumSize(new Dimension(134, 34));
         cbFilterJenis.addActionListener(e -> renderCatalogGrid());
-        fgbc.gridx = 0;
-        fgbc.gridy = 1;
-        fgbc.gridwidth = 2;
-        fgbc.weightx = 0.0;
-        fgbc.fill = GridBagConstraints.NONE;
-        fgbc.insets = new Insets(0, 0, 0, 8);
-        filterCard.add(cbFilterJenis, fgbc);
 
         chkHanyaTersedia = new JCheckBox("Tersedia");
-        chkHanyaTersedia.setBackground(Color.WHITE);
+        chkHanyaTersedia.setOpaque(false);
         chkHanyaTersedia.setFont(AppTheme.FONT_BOLD);
         chkHanyaTersedia.setForeground(AppTheme.TEXT_PRIMARY);
         chkHanyaTersedia.setFocusPainted(false);
+        chkHanyaTersedia.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         chkHanyaTersedia.setToolTipText("Tampilkan hanya unit yang tersedia");
         chkHanyaTersedia.addActionListener(e -> renderCatalogGrid());
-        fgbc.gridx = 2;
-        fgbc.gridy = 1;
-        fgbc.gridwidth = 1;
-        fgbc.weightx = 1.0;
-        fgbc.fill = GridBagConstraints.NONE;
-        fgbc.insets = new Insets(0, 0, 0, 8);
-        filterCard.add(chkHanyaTersedia, fgbc);
 
-        JButton btnResetFilter = AppTheme.createOutlineButton("Reset", AppTheme.PRIMARY, AppTheme.PRIMARY_DARK);
-        btnResetFilter.setBorder(new EmptyBorder(6, 10, 6, 10));
-        btnResetFilter.setPreferredSize(new Dimension(66, 34));
-        btnResetFilter.setMinimumSize(new Dimension(64, 34));
-        btnResetFilter.addActionListener(e -> {
+        JButton btnResetFilter = AppTheme.createResetButton(() -> {
             txtSearch.setText("");
             cbFilterJenis.setSelectedIndex(0);
             chkHanyaTersedia.setSelected(false);
             renderCatalogGrid();
         });
-        fgbc.gridx = 3;
-        fgbc.gridy = 1;
-        fgbc.gridwidth = 1;
-        fgbc.weightx = 0.0;
-        fgbc.anchor = GridBagConstraints.EAST;
-        fgbc.insets = new Insets(0, 0, 0, 0);
-        filterCard.add(btnResetFilter, fgbc);
+
+        applyFilterLayout(filterCard, lblCari, lblJenis, btnResetFilter, false);
+        filterCard.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                int w = filterCard.getWidth();
+                if (w <= 0) return;
+                boolean wantSingle = w >= 560;
+                if (wantSingle != filterSingleRow) {
+                    filterSingleRow = wantSingle;
+                    applyFilterLayout(filterCard, lblCari, lblJenis, btnResetFilter, wantSingle);
+                }
+            }
+        });
 
         JPanel leftTop = new JPanel(new BorderLayout(0, 10));
         leftTop.setBackground(AppTheme.BG_LIGHT);
@@ -382,7 +352,7 @@ public class KasirPanel extends JPanel {
 
         btnMinus.addActionListener(e -> adjustDurasi(-1));
         btnPlus.addActionListener(e -> adjustDurasi(1));
-        txtDurasi.getDocument().addDocumentListener(createSimpleDocListener(this::updateSummary));
+        AppTheme.onTextChange(txtDurasi, this::updateSummary);
 
         durasiRow.add(btnMinus);
         durasiRow.add(Box.createHorizontalStrut(4));
@@ -444,7 +414,6 @@ public class KasirPanel extends JPanel {
         lblTotalBayar.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JPanel payRow = new JPanel(new BorderLayout(8, 0));
-        payRow.setBackground(AppTheme.PRIMARY_LIGHT);
         payRow.setOpaque(false);
         payRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         payRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
@@ -452,7 +421,7 @@ public class KasirPanel extends JPanel {
         JLabel lblBayarCap = new JLabel("Uang Bayar (Rp):");
         lblBayarCap.setFont(AppTheme.FONT_SMALL_BOLD);
         lblBayarCap.setForeground(AppTheme.TEXT_PRIMARY);
-        txtUangBayar.getDocument().addDocumentListener(createSimpleDocListener(this::updateKembalian));
+        AppTheme.onTextChange(txtUangBayar, this::updateKembalian);
 
         payRow.add(lblBayarCap, BorderLayout.WEST);
         payRow.add(txtUangBayar, BorderLayout.CENTER);
@@ -651,7 +620,7 @@ public class KasirPanel extends JPanel {
 
         if (isAvail) {
             btnPilih.addActionListener(e -> selectKendaraan(k));
-            card.setCursor(new Cursor(Cursor.HAND_CURSOR));
+            card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             card.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
@@ -728,28 +697,6 @@ public class KasirPanel extends JPanel {
         return text.split(" - ")[0].trim();
     }
 
-    private PromoDiskon resolvePromo(int durasi) {
-        if (durasi <= 0) return null;
-        String opt = getSelectedPromoOption();
-        LocalDate today = LocalDate.now();
-        if ("NONE".equals(opt)) return null;
-        if ("AUTO".equals(opt)) return manager.cariPromoTerbaik(today, durasi);
-        try {
-            PromoDiskon p = manager.cariPromo(opt);
-            return p.isBerlaku(today, durasi) ? p : null;
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-
-    private long calculateNetTotal(int durasi) {
-        if (selectedKendaraan == null || durasi <= 0) return 0L;
-        long kotor = selectedKendaraan.getTarifPerHari() * durasi;
-        PromoDiskon promo = resolvePromo(durasi);
-        long diskon = promo != null ? promo.hitungPotongan(kotor) : 0L;
-        return Math.max(0L, kotor - diskon);
-    }
-
     private void updateSummary() {
         updateSummary(true);
     }
@@ -770,9 +717,9 @@ public class KasirPanel extends JPanel {
         long kotor = (selectedKendaraan != null && durasi > 0)
                 ? selectedKendaraan.getTarifPerHari() * durasi
                 : 0L;
-        PromoDiskon promo = resolvePromo(durasi);
-        long potongan = promo != null ? promo.hitungPotongan(kotor) : 0L;
-        long total = Math.max(0L, kotor - potongan);
+        PromoDiskon promo = manager.resolvePromo(getSelectedPromoOption(), LocalDate.now(), durasi);
+        long total = manager.hitungEstimasiNeto(selectedKendaraan, durasi, promo);
+        long potongan = Math.max(0L, kotor - total);
 
         if (potongan > 0 && promo != null) {
             lblDiskonInfo.setText("Subtotal " + AppTheme.formatRupiah(kotor)
@@ -787,13 +734,17 @@ public class KasirPanel extends JPanel {
         }
 
         lblTotalBayar.setText(AppTheme.formatRupiah(total));
-        updateKembalian();
+        updateKembalian(total);
     }
 
     private void updateKembalian() {
         int durasi = parsePositiveInt(txtDurasi.getText(), 0);
-        long total = calculateNetTotal(durasi);
+        PromoDiskon promo = manager.resolvePromo(getSelectedPromoOption(), LocalDate.now(), durasi);
+        long total = manager.hitungEstimasiNeto(selectedKendaraan, durasi, promo);
+        updateKembalian(total);
+    }
 
+    private void updateKembalian(long total) {
         String raw = txtUangBayar.getText().trim().replaceAll("[.,\\s]", "");
         if (raw.isEmpty() || total == 0) {
             lblKembalian.setText("Kembalian: -");
@@ -828,7 +779,9 @@ public class KasirPanel extends JPanel {
             return;
         }
 
-        long total = calculateNetTotal(durasi);
+        String promoOption = getSelectedPromoOption();
+        PromoDiskon promo = manager.resolvePromo(promoOption, LocalDate.now(), durasi);
+        long total = manager.hitungEstimasiNeto(selectedKendaraan, durasi, promo);
         String rawBayar = txtUangBayar.getText().trim().replaceAll("[.,\\s]", "");
         if (!rawBayar.isEmpty()) {
             try {
@@ -861,7 +814,6 @@ public class KasirPanel extends JPanel {
             }
 
             String idTrx = manager.generateNextTransaksiId();
-            String promoOption = getSelectedPromoOption();
             TransaksiRental trx = manager.buatTransaksi(idTrx, idPelanggan, selectedKendaraan.getNoPlat(), durasi, promoOption);
 
             resetCheckoutForm();
@@ -945,15 +897,87 @@ public class KasirPanel extends JPanel {
         return btn;
     }
 
-    private DocumentListener createSimpleDocListener(Runnable action) {
-        return new DocumentListener() {
-            @Override
-            public void insertUpdate(DocumentEvent e) { action.run(); }
-            @Override
-            public void removeUpdate(DocumentEvent e) { action.run(); }
-            @Override
-            public void changedUpdate(DocumentEvent e) { action.run(); }
-        };
+    private void applyFilterLayout(JPanel filterCard, JLabel lblCari, JLabel lblJenis, JButton btnResetFilter, boolean singleRow) {
+        filterCard.removeAll();
+        GridBagConstraints fg = new GridBagConstraints();
+        fg.anchor = GridBagConstraints.WEST;
+        fg.fill = GridBagConstraints.NONE;
+
+        if (singleRow) {
+            fg.gridy = 0;
+
+            fg.gridx = 0;
+            fg.weightx = 0.0;
+            fg.insets = new Insets(0, 0, 0, 8);
+            filterCard.add(lblCari, fg);
+
+            fg.gridx = 1;
+            fg.weightx = 1.0;
+            fg.fill = GridBagConstraints.HORIZONTAL;
+            fg.insets = new Insets(0, 0, 0, 14);
+            filterCard.add(txtSearch, fg);
+
+            fg.gridx = 2;
+            fg.weightx = 0.0;
+            fg.fill = GridBagConstraints.NONE;
+            fg.insets = new Insets(0, 0, 0, 8);
+            filterCard.add(lblJenis, fg);
+
+            fg.gridx = 3;
+            fg.insets = new Insets(0, 0, 0, 14);
+            filterCard.add(cbFilterJenis, fg);
+
+            fg.gridx = 4;
+            fg.insets = new Insets(0, 0, 0, 14);
+            filterCard.add(chkHanyaTersedia, fg);
+
+            fg.gridx = 5;
+            fg.anchor = GridBagConstraints.EAST;
+            fg.insets = new Insets(0, 0, 0, 0);
+            filterCard.add(btnResetFilter, fg);
+        } else {
+            fg.gridy = 0;
+            fg.gridx = 0;
+            fg.gridwidth = 1;
+            fg.weightx = 0.0;
+            fg.fill = GridBagConstraints.NONE;
+            fg.insets = new Insets(0, 0, 10, 8);
+            filterCard.add(lblCari, fg);
+
+            fg.gridx = 1;
+            fg.gridwidth = 3;
+            fg.weightx = 1.0;
+            fg.fill = GridBagConstraints.HORIZONTAL;
+            fg.insets = new Insets(0, 0, 10, 0);
+            filterCard.add(txtSearch, fg);
+
+            fg.gridy = 1;
+            fg.gridwidth = 1;
+            fg.gridx = 0;
+            fg.weightx = 0.0;
+            fg.fill = GridBagConstraints.NONE;
+            fg.insets = new Insets(0, 0, 0, 8);
+            filterCard.add(lblJenis, fg);
+
+            fg.gridx = 1;
+            fg.insets = new Insets(0, 0, 0, 14);
+            filterCard.add(cbFilterJenis, fg);
+
+            fg.gridx = 2;
+            fg.weightx = 1.0;
+            fg.anchor = GridBagConstraints.WEST;
+            fg.insets = new Insets(0, 0, 0, 12);
+            filterCard.add(chkHanyaTersedia, fg);
+
+            fg.gridx = 3;
+            fg.weightx = 0.0;
+            fg.anchor = GridBagConstraints.EAST;
+            fg.insets = new Insets(0, 0, 0, 0);
+            filterCard.add(btnResetFilter, fg);
+        }
+
+        filterCard.revalidate();
+        filterCard.repaint();
     }
 
     private static class ScrollablePanel extends JPanel implements Scrollable {

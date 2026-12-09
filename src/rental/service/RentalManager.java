@@ -5,15 +5,49 @@ import rental.model.Pelanggan;
 import rental.model.PromoDiskon;
 import rental.model.TransaksiRental;
 
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 public class RentalManager {
     private List<Kendaraan> daftarKendaraan = new ArrayList<>();
     private List<Pelanggan> daftarPelanggan = new ArrayList<>();
     private List<PromoDiskon> daftarPromo = new ArrayList<>();
     private List<TransaksiRental> daftarTransaksi = new ArrayList<>();
+
+    private static <T> T findOrThrow(List<T> items, Predicate<T> matcher, String notFoundMessage) {
+        for (T item : items) {
+            if (matcher.test(item)) {
+                return item;
+            }
+        }
+        throw new IllegalArgumentException(notFoundMessage);
+    }
+
+    private static String generateNextId(String prefix, Predicate<String> exists) {
+        int num = 1;
+        while (true) {
+            String candidate = String.format("%s-%02d", prefix, num);
+            if (!exists.test(candidate)) {
+                return candidate;
+            }
+            num++;
+        }
+    }
+
+    public boolean loginAdmin(String username, String password) {
+        return DatabaseHelper.validateAdmin(username, password);
+    }
+
+    public String getAdminFullName(String username) {
+        return DatabaseHelper.getAdminFullName(username);
+    }
+
+    public boolean ubahPasswordAdmin(String username, String oldPass, String newPass) {
+        return DatabaseHelper.updateAdminPassword(username, oldPass, newPass);
+    }
 
     public void tambahKendaraan(Kendaraan k) {
         for (Kendaraan existing : daftarKendaraan) {
@@ -58,12 +92,11 @@ public class RentalManager {
     }
 
     public PromoDiskon cariPromo(String kodePromo) {
-        for (PromoDiskon p : daftarPromo) {
-            if (p.getKodePromo().equalsIgnoreCase(kodePromo)) {
-                return p;
-            }
-        }
-        throw new IllegalArgumentException("Promo dengan kode " + kodePromo + " tidak ditemukan.");
+        return findOrThrow(
+                daftarPromo,
+                p -> p.getKodePromo().equalsIgnoreCase(kodePromo),
+                "Promo dengan kode " + kodePromo + " tidak ditemukan."
+        );
     }
 
     public void hapusPromo(String kodePromo) {
@@ -93,8 +126,33 @@ public class RentalManager {
         return terbaik;
     }
 
-    public TransaksiRental buatTransaksi(String idTrx, String idP, String noPlat, int lamaSewa) {
-        return buatTransaksi(idTrx, idP, noPlat, lamaSewa, "AUTO");
+    public PromoDiskon resolvePromo(String promoOption, LocalDate tanggal, int lamaSewa) {
+        if (lamaSewa <= 0 || promoOption == null) {
+            return null;
+        }
+        String opt = promoOption.trim();
+        if (opt.isEmpty() || "NONE".equalsIgnoreCase(opt)) {
+            return null;
+        }
+        LocalDate tgl = (tanggal != null) ? tanggal : LocalDate.now();
+        if ("AUTO".equalsIgnoreCase(opt)) {
+            return cariPromoTerbaik(tgl, lamaSewa);
+        }
+        try {
+            PromoDiskon p = cariPromo(opt);
+            return p.isBerlaku(tgl, lamaSewa) ? p : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    public long hitungEstimasiNeto(Kendaraan k, int durasi, PromoDiskon promo) {
+        if (k == null || durasi <= 0) {
+            return 0L;
+        }
+        long kotor = k.getTarifPerHari() * durasi;
+        long diskon = (promo != null) ? promo.hitungPotongan(kotor) : 0L;
+        return Math.max(0L, kotor - diskon);
     }
 
     public TransaksiRental buatTransaksi(String idTrx, String idP, String noPlat, int lamaSewa, String promoOption) {
@@ -108,7 +166,7 @@ public class RentalManager {
         Kendaraan k = cariKendaraan(noPlat);
         LocalDate hariIni = LocalDate.now();
 
-        PromoDiskon promoDipakai = null;
+        PromoDiskon promoDipakai;
         if ("NONE".equalsIgnoreCase(promoOption) || (promoOption != null && promoOption.trim().isEmpty())) {
             promoDipakai = null;
         } else if (promoOption == null || "AUTO".equalsIgnoreCase(promoOption)) {
@@ -142,44 +200,37 @@ public class RentalManager {
         DatabaseHelper.saveTransaksi(t);
     }
 
-    public void prosesPengembalian(String idTrx) {
-        prosesPengembalian(idTrx, LocalDate.now(), -1L);
-    }
-
     public void prosesPengembalian(String idTrx, LocalDate tanggalKembali, long denda) {
         LocalDate tglKembaliEfektif = (tanggalKembali != null) ? tanggalKembali : LocalDate.now();
-        for (TransaksiRental t : daftarTransaksi) {
-            if (t.getIdTransaksi().equalsIgnoreCase(idTrx)) {
-                LocalDate prevTglKembali = t.getTanggalKembaliAktual();
-                long prevDenda = t.getDenda();
-                long finalDenda = (denda < 0)
-                        ? t.hitungOtomatisDendaKeterlambatan(tglKembaliEfektif)
-                        : denda;
-                t.prosesPengembalian(tglKembaliEfektif, finalDenda);
-                try {
-                    DatabaseHelper.saveTransaksi(t);
-                    return;
-                } catch (RuntimeException e) {
-                    t.muatStatusDariDb("AKTIF", prevTglKembali, prevDenda);
-                    throw e;
-                }
-            }
+        TransaksiRental t = cariTransaksi(idTrx);
+        LocalDate prevTglKembali = t.getTanggalKembaliAktual();
+        long prevDenda = t.getDenda();
+        long finalDenda = (denda < 0)
+                ? t.hitungOtomatisDendaKeterlambatan(tglKembaliEfektif)
+                : denda;
+        t.prosesPengembalian(tglKembaliEfektif, finalDenda);
+        try {
+            DatabaseHelper.saveTransaksi(t);
+        } catch (RuntimeException e) {
+            t.muatStatusDariDb("AKTIF", prevTglKembali, prevDenda);
+            throw e;
         }
-        throw new IllegalArgumentException("Transaksi tidak ditemukan.");
     }
 
     public Kendaraan cariKendaraan(String noPlat) {
-        for (Kendaraan k : daftarKendaraan) {
-            if (k.getNoPlat().equalsIgnoreCase(noPlat)) return k;
-        }
-        throw new IllegalArgumentException("Kendaraan dengan plat " + noPlat + " tidak ditemukan.");
+        return findOrThrow(
+                daftarKendaraan,
+                k -> k.getNoPlat().equalsIgnoreCase(noPlat),
+                "Kendaraan dengan plat " + noPlat + " tidak ditemukan."
+        );
     }
 
     public Pelanggan cariPelanggan(String id) {
-        for (Pelanggan p : daftarPelanggan) {
-            if (p.getIdPelanggan().equalsIgnoreCase(id)) return p;
-        }
-        throw new IllegalArgumentException("Pelanggan dengan ID " + id + " tidak ditemukan.");
+        return findOrThrow(
+                daftarPelanggan,
+                p -> p.getIdPelanggan().equalsIgnoreCase(id),
+                "Pelanggan dengan ID " + id + " tidak ditemukan."
+        );
     }
 
     public void hapusKendaraan(String noPlat) {
@@ -208,12 +259,11 @@ public class RentalManager {
     }
 
     public TransaksiRental cariTransaksi(String idTransaksi) {
-        for (TransaksiRental transaksi : daftarTransaksi) {
-            if (transaksi.getIdTransaksi().equalsIgnoreCase(idTransaksi)) {
-                return transaksi;
-            }
-        }
-        throw new IllegalArgumentException("Transaksi dengan ID " + idTransaksi + " tidak ditemukan.");
+        return findOrThrow(
+                daftarTransaksi,
+                t -> t.getIdTransaksi().equalsIgnoreCase(idTransaksi),
+                "Transaksi dengan ID " + idTransaksi + " tidak ditemukan."
+        );
     }
 
     public void hapusTransaksi(String idTransaksi) {
@@ -226,17 +276,16 @@ public class RentalManager {
     }
 
     public boolean loadFromDatabaseIfAvailable() {
-        if (!DatabaseHelper.checkConnection()) return false;
-        List<Kendaraan> kList = DatabaseHelper.loadKendaraan();
-        List<Pelanggan> pList = DatabaseHelper.loadPelanggan();
-        if (kList.isEmpty() && pList.isEmpty()) {
+        try {
+            DatabaseHelper.LoadedData data = DatabaseHelper.loadAll();
+            daftarKendaraan = data.kendaraan();
+            daftarPelanggan = data.pelanggan();
+            daftarPromo = data.promo();
+            daftarTransaksi = data.transaksi();
+            return true;
+        } catch (SQLException | RuntimeException e) {
             return false;
         }
-        daftarKendaraan = kList;
-        daftarPelanggan = pList;
-        daftarPromo = DatabaseHelper.loadPromo();
-        daftarTransaksi = DatabaseHelper.loadTransaksi(this);
-        return true;
     }
 
     public List<Kendaraan> getDaftarKendaraan() { return daftarKendaraan; }
@@ -260,6 +309,14 @@ public class RentalManager {
         return count;
     }
 
+    public int hitungKendaraanTersedia() {
+        int count = 0;
+        for (Kendaraan k : daftarKendaraan) {
+            if (k.isTersedia()) count++;
+        }
+        return count;
+    }
+
     public int hitungTransaksiAktif() {
         int count = 0;
         for (TransaksiRental t : daftarTransaksi) {
@@ -269,34 +326,24 @@ public class RentalManager {
     }
 
     public String generateNextPelangganId() {
-        int num = daftarPelanggan.size() + 1;
-        while (true) {
-            String candidate = String.format("PLG-%02d", num);
-            boolean exists = false;
+        return generateNextId("PLG", candidate -> {
             for (Pelanggan p : daftarPelanggan) {
                 if (p.getIdPelanggan().equalsIgnoreCase(candidate)) {
-                    exists = true;
-                    break;
+                    return true;
                 }
             }
-            if (!exists) return candidate;
-            num++;
-        }
+            return false;
+        });
     }
 
     public String generateNextTransaksiId() {
-        int num = daftarTransaksi.size() + 1;
-        while (true) {
-            String candidate = String.format("TRX-%02d", num);
-            boolean exists = false;
+        return generateNextId("TRX", candidate -> {
             for (TransaksiRental t : daftarTransaksi) {
                 if (t.getIdTransaksi().equalsIgnoreCase(candidate)) {
-                    exists = true;
-                    break;
+                    return true;
                 }
             }
-            if (!exists) return candidate;
-            num++;
-        }
+            return false;
+        });
     }
 }

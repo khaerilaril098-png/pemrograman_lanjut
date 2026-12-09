@@ -24,10 +24,6 @@ public class DashboardPanel extends JPanel {
     private final DefaultTableModel recentModel;
     private final JTable recentTable;
 
-    public DashboardPanel(RentalManager manager) {
-        this(manager, null);
-    }
-
     public DashboardPanel(RentalManager manager, Consumer<String> onNavigate) {
         this.manager = manager;
         this.onNavigate = onNavigate;
@@ -36,16 +32,6 @@ public class DashboardPanel extends JPanel {
         setBorder(new EmptyBorder(20, 24, 24, 24));
 
         // Header Bar: Judul Ringkas + Aksi Cepat
-        JPanel headerBar = new JPanel(new BorderLayout(12, 0));
-        headerBar.setBackground(AppTheme.BG_LIGHT);
-
-        JLabel title = new JLabel("Ringkasan Operasional");
-        title.setFont(AppTheme.FONT_TITLE);
-        title.setForeground(AppTheme.PRIMARY_DARK);
-
-        JPanel quickActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        quickActions.setOpaque(false);
-
         JButton btnSewaBaru = AppTheme.createButton("Sewa Baru", AppTheme.PRIMARY, Color.WHITE);
         JButton btnPengembalian = AppTheme.createButton("Pengembalian", AppTheme.SUCCESS, Color.WHITE);
         JButton btnKelolaArmada = AppTheme.createOutlineButton("Kelola Kendaraan", AppTheme.PRIMARY, AppTheme.PRIMARY_DARK);
@@ -60,13 +46,7 @@ public class DashboardPanel extends JPanel {
             btnKelolaArmada.setEnabled(false);
         }
 
-        quickActions.add(btnSewaBaru);
-        quickActions.add(btnPengembalian);
-        quickActions.add(btnKelolaArmada);
-
-        headerBar.add(title, BorderLayout.WEST);
-        headerBar.add(quickActions, BorderLayout.EAST);
-        add(headerBar, BorderLayout.NORTH);
+        add(AppTheme.createPageHeader("Ringkasan Operasional", btnSewaBaru, btnPengembalian, btnKelolaArmada), BorderLayout.NORTH);
 
         // Center Content: Cards + Recent Table
         JPanel centerPanel = new JPanel(new BorderLayout(0, 18));
@@ -101,7 +81,7 @@ public class DashboardPanel extends JPanel {
             JLabel lblLihatSemua = new JLabel("Lihat Semua");
             lblLihatSemua.setFont(AppTheme.FONT_SMALL_BOLD);
             lblLihatSemua.setForeground(AppTheme.PRIMARY);
-            lblLihatSemua.setCursor(new Cursor(Cursor.HAND_CURSOR));
+            lblLihatSemua.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             lblLihatSemua.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
@@ -135,10 +115,7 @@ public class DashboardPanel extends JPanel {
         // Renderer kolom Status berbentuk Pill kapsul membulat
         recentTable.getColumnModel().getColumn(7).setCellRenderer(AppTheme.createStatusPillRenderer());
 
-        JScrollPane scroll = new JScrollPane(recentTable);
-        scroll.setBorder(BorderFactory.createLineBorder(new Color(220, 229, 240)));
-        scroll.getViewport().setBackground(Color.WHITE);
-        tableCard.add(scroll, BorderLayout.CENTER);
+        tableCard.add(AppTheme.createTableScrollPane(recentTable), BorderLayout.CENTER);
 
         centerPanel.add(tableCard, BorderLayout.CENTER);
         add(centerPanel, BorderLayout.CENTER);
@@ -147,13 +124,12 @@ public class DashboardPanel extends JPanel {
     }
 
     private JPanel createStatCard(String title, JLabel valueLabel, String subtitle, Color accentColor, String targetCard) {
-        Color stripeColor = accentColor != null ? accentColor : AppTheme.PRIMARY;
+        Color accent = accentColor != null ? accentColor : AppTheme.PRIMARY;
         AppTheme.RoundedPanel card = new AppTheme.RoundedPanel(new BorderLayout(0, 6), 16, Color.WHITE, AppTheme.BORDER_COLOR);
-        card.setTopStripeColor(stripeColor);
-        card.setBorder(new EmptyBorder(16, 18, 14, 18));
+        card.setBorder(new EmptyBorder(16, 18, 16, 18));
 
         if (onNavigate != null && targetCard != null) {
-            card.setCursor(new Cursor(Cursor.HAND_CURSOR));
+            card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             card.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
@@ -162,7 +138,7 @@ public class DashboardPanel extends JPanel {
 
                 @Override
                 public void mouseEntered(MouseEvent e) {
-                    card.setBorderColor(stripeColor);
+                    card.setBorderColor(accent);
                 }
 
                 @Override
@@ -174,7 +150,7 @@ public class DashboardPanel extends JPanel {
 
         JLabel lblTitle = new JLabel(title);
         lblTitle.setFont(AppTheme.FONT_SMALL_BOLD);
-        lblTitle.setForeground(stripeColor);
+        lblTitle.setForeground(accent);
 
         valueLabel.setFont(new Font("Segoe UI", Font.BOLD, 24));
         valueLabel.setForeground(AppTheme.TEXT_PRIMARY);
@@ -192,7 +168,7 @@ public class DashboardPanel extends JPanel {
     public final void refreshData() {
         int totalKendaraan = manager.getDaftarKendaraan().size();
         int disewa = manager.hitungKendaraanDisewa();
-        int tersedia = totalKendaraan - disewa;
+        int tersedia = manager.hitungKendaraanTersedia();
         int totalPelanggan = manager.getDaftarPelanggan().size();
         int aktif = manager.hitungTransaksiAktif();
         long pendapatan = manager.hitungTotalPendapatan();
@@ -206,7 +182,9 @@ public class DashboardPanel extends JPanel {
 
         recentModel.setRowCount(0);
         java.util.List<TransaksiRental> list = manager.getDaftarTransaksi();
-        for (int i = list.size() - 1; i >= 0; i--) {
+        int startIdx = list.size() - 1;
+        int minIdx = Math.max(0, list.size() - 10);
+        for (int i = startIdx; i >= minIdx; i--) {
             TransaksiRental t = list.get(i);
             recentModel.addRow(new Object[]{
                     t.getIdTransaksi(),

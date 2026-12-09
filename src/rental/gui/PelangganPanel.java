@@ -5,20 +5,14 @@ import rental.service.RentalManager;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
-import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableColumn;
 import java.awt.*;
-import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.Locale;
 
 public class PelangganPanel extends JPanel {
-    private static final Color GRID_LINE_COLOR = new Color(220, 229, 240);
-    private static final Color FOOTER_BG = new Color(248, 250, 252);
-
     private final RentalManager manager;
     private final DefaultTableModel tableModel;
     private final JTable table;
@@ -31,22 +25,9 @@ public class PelangganPanel extends JPanel {
         setBorder(new EmptyBorder(20, 24, 24, 24));
 
         // Header + Action Buttons
-        JPanel topPanel = new JPanel(new BorderLayout(10, 0));
-        topPanel.setBackground(AppTheme.BG_LIGHT);
-
-        JLabel title = new JLabel("Daftar Pelanggan");
-        title.setFont(AppTheme.FONT_TITLE);
-        title.setForeground(AppTheme.PRIMARY_DARK);
-        topPanel.add(title, BorderLayout.WEST);
-
-        JPanel actionBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        actionBtns.setBackground(AppTheme.BG_LIGHT);
-
         JButton btnTambah = AppTheme.createButton("+ Tambah Pelanggan", AppTheme.PRIMARY, Color.WHITE);
         btnTambah.addActionListener(e -> showTambahDialog());
-
-        actionBtns.add(btnTambah);
-        topPanel.add(actionBtns, BorderLayout.EAST);
+        JPanel topPanel = AppTheme.createPageHeader("Daftar Pelanggan", btnTambah);
 
         // Filter Bar Card (GridBagLayout agar konsisten dan tidak pernah wrap/terpotong)
         JPanel filterCard = AppTheme.createCardPanel(new Insets(12, 16, 12, 16));
@@ -65,26 +46,13 @@ public class PelangganPanel extends JPanel {
         txtSearch.setMinimumSize(new Dimension(200, 34));
         txtSearch.setPreferredSize(new Dimension(320, 34));
         txtSearch.setToolTipText("Cari berdasarkan ID, NIK, nama, nomor HP, atau alamat");
-        txtSearch.getDocument().addDocumentListener(new DocumentListener() {
-            @Override
-            public void insertUpdate(DocumentEvent e) { refreshTable(); }
-
-            @Override
-            public void removeUpdate(DocumentEvent e) { refreshTable(); }
-
-            @Override
-            public void changedUpdate(DocumentEvent e) { refreshTable(); }
-        });
+        AppTheme.onTextChange(txtSearch, this::refreshTable);
         fg.gridx = 1;
         fg.weightx = 0.0;
         fg.insets = new Insets(0, 0, 0, 10);
         filterCard.add(txtSearch, fg);
 
-        JButton btnReset = AppTheme.createOutlineButton("Reset", AppTheme.PRIMARY, AppTheme.PRIMARY_DARK);
-        btnReset.setBorder(new EmptyBorder(6, 14, 6, 14));
-        btnReset.setPreferredSize(new Dimension(80, 34));
-        btnReset.setMinimumSize(new Dimension(76, 34));
-        btnReset.addActionListener(e -> {
+        JButton btnReset = AppTheme.createResetButton(() -> {
             txtSearch.setText("");
             refreshTable();
         });
@@ -113,13 +81,7 @@ public class PelangganPanel extends JPanel {
             @Override
             public boolean isCellEditable(int r, int c) { return c == 5; }
         };
-        table = new JTable(tableModel) {
-            @Override
-            public boolean getScrollableTracksViewportWidth() {
-                return getParent() != null && getMinimumSize().width <= getParent().getWidth();
-            }
-        };
-        AppTheme.styleTable(table);
+        table = AppTheme.createAutoTrackTable(tableModel, true);
         table.setRowHeight(40);
         AppTheme.setColumnWidths(table, 88, 150, 180, 138, 220, 88);
 
@@ -131,7 +93,7 @@ public class PelangganPanel extends JPanel {
         table.getColumnModel().getColumn(3).setMinWidth(120);
         table.getColumnModel().getColumn(4).setMinWidth(150);
 
-        table.getColumnModel().getColumn(5).setHeaderRenderer(createAlignedHeaderRenderer(SwingConstants.CENTER));
+        table.getColumnModel().getColumn(5).setHeaderRenderer(AppTheme.createHeaderRenderer(SwingConstants.CENTER));
 
         AppTheme.installRowEditDeleteActions(
                 table,
@@ -153,50 +115,26 @@ public class PelangganPanel extends JPanel {
             }
         });
 
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createLineBorder(GRID_LINE_COLOR));
-        scroll.getViewport().setBackground(Color.WHITE);
-        tableCard.add(scroll, BorderLayout.CENTER);
+        tableCard.add(AppTheme.createTableScrollPane(table), BorderLayout.CENTER);
 
         add(tableCard, BorderLayout.CENTER);
         refreshTable();
     }
 
-    private static DefaultTableCellRenderer createAlignedHeaderRenderer(int alignment) {
-        return new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable t, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
-                JLabel lbl = (JLabel) super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, col);
-                lbl.setOpaque(true);
-                lbl.setBackground(AppTheme.PRIMARY);
-                lbl.setForeground(Color.WHITE);
-                lbl.setFont(AppTheme.FONT_BOLD);
-                lbl.setHorizontalAlignment(alignment);
-                lbl.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createMatteBorder(0, 0, 2, 1, AppTheme.PRIMARY_DARK),
-                        new EmptyBorder(0, 12, 0, 12)
-                ));
-                return lbl;
-            }
-        };
-    }
-
     public final void refreshTable() {
-        if (table.isEditing()) {
-            table.getCellEditor().cancelCellEditing();
-        }
+        AppTheme.cancelEditing(table);
         tableModel.setRowCount(0);
-        String search = txtSearch.getText().trim().toLowerCase();
+        String search = txtSearch.getText().trim().toLowerCase(Locale.ROOT);
 
         for (Pelanggan p : manager.getDaftarPelanggan()) {
-            String nik = safeDisplayText(p.getNik());
-            String alamat = safeDisplayText(p.getAlamat());
+            String nik = AppTheme.safeDisplayText(p.getNik());
+            String alamat = AppTheme.safeDisplayText(p.getAlamat());
             boolean match = search.isEmpty() ||
-                    p.getIdPelanggan().toLowerCase().contains(search) ||
-                    nik.toLowerCase().contains(search) ||
-                    p.getNama().toLowerCase().contains(search) ||
-                    p.getNoHP().toLowerCase().contains(search) ||
-                    alamat.toLowerCase().contains(search);
+                    p.getIdPelanggan().toLowerCase(Locale.ROOT).contains(search) ||
+                    nik.toLowerCase(Locale.ROOT).contains(search) ||
+                    p.getNama().toLowerCase(Locale.ROOT).contains(search) ||
+                    p.getNoHP().toLowerCase(Locale.ROOT).contains(search) ||
+                    alamat.toLowerCase(Locale.ROOT).contains(search);
 
             if (match) {
                 tableModel.addRow(new Object[]{
@@ -242,15 +180,13 @@ public class PelangganPanel extends JPanel {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.anchor = GridBagConstraints.WEST;
 
-        JTextField txtId = AppTheme.createStyledTextField(18);
+        final JTextField txtId;
         JComponent idComponent;
         if (existing != null) {
-            JLabel lblIdVal = new JLabel(existing.getIdPelanggan());
-            lblIdVal.setFont(AppTheme.FONT_BOLD);
-            lblIdVal.setForeground(AppTheme.PRIMARY_DARK);
-            lblIdVal.setBorder(new EmptyBorder(6, 2, 6, 2));
-            idComponent = lblIdVal;
+            txtId = null;
+            idComponent = AppTheme.createReadOnlyValueLabel(existing.getIdPelanggan());
         } else {
+            txtId = AppTheme.createStyledTextField(18);
             txtId.setText(manager.generateNextPelangganId());
             idComponent = txtId;
         }
@@ -267,18 +203,12 @@ public class PelangganPanel extends JPanel {
             txtAlamat.setText(toEditableValue(existing.getAlamat()));
         }
 
-        addFormRow(form, gbc, 0, AppTheme.createFormLabel("ID Pelanggan:"), idComponent);
-        addFormRow(form, gbc, 1, AppTheme.createFormLabel("Nama Lengkap:"), txtNama);
-        addFormRow(form, gbc, 2, AppTheme.createFormLabel("NIK / KTP:"), txtNik);
-        addFormRow(form, gbc, 3, AppTheme.createFormLabel("No. HP:"), txtHP);
-        addFormRow(form, gbc, 4, AppTheme.createFormLabel("Alamat:"), txtAlamat);
+        AppTheme.addFormRow(form, gbc, 0, AppTheme.createFormLabel("ID Pelanggan:"), idComponent);
+        AppTheme.addFormRow(form, gbc, 1, "Nama Lengkap:", txtNama);
+        AppTheme.addFormRow(form, gbc, 2, "NIK / KTP:", txtNik);
+        AppTheme.addFormRow(form, gbc, 3, "No. HP:", txtHP);
+        AppTheme.addFormRow(form, gbc, 4, "Alamat:", txtAlamat);
 
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 12));
-        btnPanel.setBackground(FOOTER_BG);
-        btnPanel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER_COLOR),
-                new EmptyBorder(0, 14, 0, 14)
-        ));
         JButton btnBatal = AppTheme.createOutlineButton("Batal", AppTheme.BORDER_COLOR, AppTheme.TEXT_PRIMARY);
         JButton btnSimpan = AppTheme.createButton(
                 existing != null ? "Simpan Perubahan" : "Simpan Pelanggan",
@@ -310,28 +240,9 @@ public class PelangganPanel extends JPanel {
             }
         });
 
-        btnPanel.add(btnBatal);
-        btnPanel.add(btnSimpan);
-
         dlg.add(form, BorderLayout.CENTER);
-        dlg.add(btnPanel, BorderLayout.SOUTH);
-        dlg.getRootPane().setDefaultButton(btnSimpan);
-        dlg.getRootPane().registerKeyboardAction(
-                e -> dlg.dispose(),
-                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
-                JComponent.WHEN_IN_FOCUSED_WINDOW
-        );
-
-        dlg.pack();
-        Dimension pref = dlg.getPreferredSize();
-        dlg.setSize(new Dimension(Math.max(480, pref.width), pref.height));
-        dlg.setResizable(false);
-        dlg.setLocationRelativeTo(this);
-        dlg.setVisible(true);
-    }
-
-    private String safeDisplayText(String value) {
-        return (value == null || value.trim().isEmpty()) ? "-" : value.trim();
+        dlg.add(AppTheme.createDialogFooter(btnBatal, btnSimpan), BorderLayout.SOUTH);
+        AppTheme.finishModalDialog(dlg, this, 480, btnSimpan);
     }
 
     private String toEditableValue(String value) {
@@ -340,38 +251,19 @@ public class PelangganPanel extends JPanel {
         return (trimmed.isEmpty() || "-".equals(trimmed)) ? "" : trimmed;
     }
 
-    private void addFormRow(JPanel form, GridBagConstraints gbc, int row, JComponent label, JComponent field) {
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.weightx = 0.0;
-        gbc.insets = new Insets(6, 0, 6, 14);
-        form.add(label, gbc);
-
-        gbc.gridx = 1;
-        gbc.weightx = 1.0;
-        gbc.insets = new Insets(6, 0, 6, 0);
-        form.add(field, gbc);
-    }
-
     private void prosesHapusRow(int row) {
         if (row < 0 || row >= tableModel.getRowCount()) {
             return;
         }
 
         String id = (String) tableModel.getValueAt(row, 0);
-        int konfirm = JOptionPane.showConfirmDialog(this,
+        AppTheme.confirmAndDelete(
+                this,
                 "Apakah Anda yakin ingin menghapus pelanggan " + id + "?",
                 "Konfirmasi Hapus Pelanggan",
-                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-
-        if (konfirm == JOptionPane.YES_OPTION) {
-            try {
-                manager.hapusPelanggan(id);
-                JOptionPane.showMessageDialog(this, "Pelanggan berhasil dihapus.", "Sukses", JOptionPane.INFORMATION_MESSAGE);
-                refreshTable();
-            } catch (IllegalArgumentException | IllegalStateException ex) {
-                JOptionPane.showMessageDialog(this, ex.getMessage(), "Gagal Menghapus", JOptionPane.ERROR_MESSAGE);
-            }
-        }
+                () -> manager.hapusPelanggan(id),
+                "Pelanggan berhasil dihapus.",
+                this::refreshTable
+        );
     }
 }

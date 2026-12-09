@@ -3,8 +3,11 @@ package rental.gui;
 import java.awt.*;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Arc2D;
+import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
@@ -17,16 +20,21 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.text.NumberFormat;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntConsumer;
 import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.border.AbstractBorder;
 import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.plaf.basic.BasicComboBoxUI;
 import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
@@ -37,7 +45,6 @@ import javax.swing.text.JTextComponent;
 public class AppTheme {
     // Palet Warna Utama: Biru & Putih (Kontras Tinggi & Jelas)
     public static final Color PRIMARY = new Color(25, 118, 210);        // Biru Utama (#1976D2)
-    public static final Color PRIMARY_HOVER = new Color(21, 101, 192);  // Biru Hover (#1565C0)
     public static final Color PRIMARY_DARK = new Color(13, 71, 161);    // Biru Tua (#0D47A1)
     public static final Color PRIMARY_LIGHT = new Color(227, 242, 253); // Biru Muda Seleksi (#E3F2FD)
     public static final Color ACCENT_BLUE = new Color(2, 136, 209);     // Biru Aksen (#0288D1)
@@ -48,6 +55,9 @@ public class AppTheme {
 
     public static final Color BG_LIGHT = new Color(240, 245, 250);      // Latar Belakang Utama
     public static final Color CARD_BG = Color.WHITE;                    // Putih Bersih
+    public static final Color FOOTER_BG = new Color(248, 250, 252);     // Latar Footer Dialog
+    public static final Color TABLE_GRID_COLOR = new Color(220, 229, 240);
+    public static final Color TABLE_ALT_ROW = new Color(245, 249, 255);
     public static final Color TEXT_PRIMARY = new Color(15, 23, 42);     // Hitam Slate Tajam (#0F172A)
     public static final Color TEXT_MUTED = new Color(71, 85, 105);      // Abu-abu Tua Jelas (#475569)
     public static final Color BORDER_COLOR = new Color(180, 196, 215);  // Garis Batas Tegas & Utuh
@@ -71,7 +81,7 @@ public class AppTheme {
     }
 
     public static String formatRupiah(long nominal) {
-        NumberFormat nf = NumberFormat.getNumberInstance(Locale.GERMANY);
+        NumberFormat nf = NumberFormat.getNumberInstance(Locale.forLanguageTag("id-ID"));
         return "Rp " + nf.format(nominal);
     }
 
@@ -83,17 +93,85 @@ public class AppTheme {
         return new CustomColorButton(text, Color.WHITE, fg, borderCol);
     }
 
-    public static JPanel createCardPanel() {
-        return createCardPanel(new Insets(18, 20, 18, 20));
+    public static JPanel createCardPanel(Insets padding) {
+        return createCardPanel(new BorderLayout(), padding);
     }
 
-    public static JPanel createCardPanel(Insets padding) {
-        RoundedPanel card = new RoundedPanel(16, CARD_BG, BORDER_COLOR);
-        card.setLayout(new FlowLayout());
+    public static JPanel createCardPanel(LayoutManager layout, Insets padding) {
+        RoundedPanel card = new RoundedPanel(layout, 16, CARD_BG, BORDER_COLOR);
         if (padding != null) {
             card.setBorder(new EmptyBorder(padding.top, padding.left, padding.bottom, padding.right));
         }
         return card;
+    }
+
+    public static JPanel createPageHeader(String titleText, JComponent... rightComponents) {
+        JPanel header = new JPanel(new BorderLayout(12, 0));
+        header.setOpaque(false);
+
+        JLabel title = new JLabel(titleText);
+        title.setFont(FONT_TITLE);
+        title.setForeground(PRIMARY_DARK);
+        header.add(title, BorderLayout.WEST);
+
+        if (rightComponents != null && rightComponents.length > 0) {
+            JPanel rightPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+            rightPanel.setOpaque(false);
+            for (JComponent comp : rightComponents) {
+                if (comp != null) {
+                    rightPanel.add(comp);
+                }
+            }
+            header.add(rightPanel, BorderLayout.EAST);
+        }
+        return header;
+    }
+
+    public static JButton createResetButton(Runnable onReset) {
+        JButton btn = createOutlineButton("Reset", PRIMARY, PRIMARY_DARK);
+        btn.setBorder(new EmptyBorder(6, 14, 6, 14));
+        btn.setPreferredSize(new Dimension(80, 34));
+        btn.setMinimumSize(new Dimension(76, 34));
+        if (onReset != null) {
+            btn.addActionListener(e -> onReset.run());
+        }
+        return btn;
+    }
+
+    public static JLabel createReadOnlyValueLabel(String text) {
+        JLabel lbl = new JLabel(text);
+        lbl.setFont(FONT_BOLD);
+        lbl.setForeground(PRIMARY_DARK);
+        lbl.setBorder(new EmptyBorder(6, 2, 6, 2));
+        return lbl;
+    }
+
+    public static JCheckBox createShowPasswordToggle(JPasswordField... fields) {
+        JCheckBox chkShow = new JCheckBox("Tampilkan Password");
+        chkShow.setOpaque(false);
+        chkShow.setFont(FONT_SMALL);
+        chkShow.setForeground(TEXT_MUTED);
+        chkShow.setFocusPainted(false);
+        chkShow.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        if (fields != null && fields.length > 0) {
+            char defaultEcho = '\u2022';
+            for (JPasswordField pf : fields) {
+                if (pf != null) {
+                    defaultEcho = pf.getEchoChar();
+                    break;
+                }
+            }
+            final char resolvedDefaultEcho = defaultEcho;
+            chkShow.addActionListener(e -> {
+                char echo = chkShow.isSelected() ? (char) 0 : resolvedDefaultEcho;
+                for (JPasswordField pf : fields) {
+                    if (pf != null) {
+                        pf.setEchoChar(echo);
+                    }
+                }
+            });
+        }
+        return chkShow;
     }
 
     public static JTextField createStyledTextField(int columns) {
@@ -102,10 +180,6 @@ public class AppTheme {
         Dimension pref = txt.getPreferredSize();
         txt.setPreferredSize(new Dimension(pref.width, 34));
         return txt;
-    }
-
-    public static void stylePasswordField(JPasswordField pf) {
-        styleTextInput(pf);
     }
 
     public static void styleTextInput(JTextComponent comp) {
@@ -154,7 +228,6 @@ public class AppTheme {
         cb.setForeground(TEXT_PRIMARY);
         cb.setBackground(Color.WHITE);
         cb.setOpaque(true);
-        cb.setFocusable(false);
 
         // Gunakan UI custom agar garis kanan dan sudut membulat tidak pernah terpotong
         cb.setUI(new BasicComboBoxUI() {
@@ -183,7 +256,7 @@ public class AppTheme {
                 btn.setBorder(BorderFactory.createEmptyBorder());
                 btn.setContentAreaFilled(false);
                 btn.setFocusPainted(false);
-                btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+                btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
                 return btn;
             }
 
@@ -226,8 +299,7 @@ public class AppTheme {
         table.setFont(FONT_BODY);
         table.setRowHeight(38);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        Color gridLineColor = new Color(220, 229, 240);
-        table.setGridColor(gridLineColor);
+        table.setGridColor(TABLE_GRID_COLOR);
         table.setSelectionBackground(PRIMARY_LIGHT);
         table.setSelectionForeground(PRIMARY_DARK);
         table.setShowVerticalLines(true);
@@ -240,7 +312,12 @@ public class AppTheme {
         header.setPreferredSize(new Dimension(header.getWidth(), 40));
         header.setReorderingAllowed(false);
 
-        header.setDefaultRenderer(new DefaultTableCellRenderer() {
+        header.setDefaultRenderer(createHeaderRenderer(SwingConstants.LEFT));
+        table.setDefaultRenderer(Object.class, createCellRenderer(SwingConstants.LEFT));
+    }
+
+    public static DefaultTableCellRenderer createHeaderRenderer(int alignment) {
+        return new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable t, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
                 JLabel lbl = (JLabel) super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, col);
@@ -248,36 +325,215 @@ public class AppTheme {
                 lbl.setBackground(PRIMARY);
                 lbl.setForeground(Color.WHITE);
                 lbl.setFont(FONT_BOLD);
-                lbl.setHorizontalAlignment(SwingConstants.LEFT);
+                lbl.setHorizontalAlignment(alignment);
                 lbl.setBorder(BorderFactory.createCompoundBorder(
                         BorderFactory.createMatteBorder(0, 0, 2, 1, PRIMARY_DARK),
                         new EmptyBorder(0, 12, 0, 12)
                 ));
                 return lbl;
             }
-        });
+        };
+    }
 
-        table.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
+    public static void applyHeaderAlignments(JTable table, int... aligns) {
+        table.getTableHeader().setDefaultRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable t, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
+                JLabel lbl = (JLabel) super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, col);
+                lbl.setOpaque(true);
+                lbl.setBackground(PRIMARY);
+                lbl.setForeground(Color.WHITE);
+                lbl.setFont(FONT_BOLD);
+                lbl.setHorizontalAlignment(col >= 0 && col < aligns.length ? aligns[col] : SwingConstants.LEFT);
+                lbl.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 2, 1, PRIMARY_DARK),
+                        new EmptyBorder(0, 10, 0, 10)
+                ));
+                return lbl;
+            }
+        });
+    }
+
+    public static DefaultTableCellRenderer createCellRenderer(int alignment) {
+        return new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable t, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
                 JLabel c = (JLabel) super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, col);
                 c.setOpaque(true);
+                c.setHorizontalAlignment(alignment);
                 if (isSelected) {
                     c.setBackground(PRIMARY_LIGHT);
                     c.setForeground(PRIMARY_DARK);
                     c.setFont(FONT_BOLD);
                 } else {
-                    c.setBackground(row % 2 == 0 ? Color.WHITE : new Color(245, 249, 255));
+                    c.setBackground(row % 2 == 0 ? Color.WHITE : TABLE_ALT_ROW);
                     c.setForeground(TEXT_PRIMARY);
                     c.setFont(FONT_BODY);
                 }
                 c.setBorder(BorderFactory.createCompoundBorder(
-                        BorderFactory.createMatteBorder(0, 0, 1, 1, gridLineColor),
+                        BorderFactory.createMatteBorder(0, 0, 1, 1, TABLE_GRID_COLOR),
                         new EmptyBorder(0, 12, 0, 12)
                 ));
                 return c;
             }
+        };
+    }
+
+    public static JTable createAutoTrackTable(DefaultTableModel model, boolean useMinWidth) {
+        JTable table = new JTable(model) {
+            @Override
+            public boolean getScrollableTracksViewportWidth() {
+                if (getParent() == null) {
+                    return false;
+                }
+                return useMinWidth
+                        ? getMinimumSize().width <= getParent().getWidth()
+                        : getPreferredSize().width < getParent().getWidth();
+            }
+        };
+        styleTable(table);
+        return table;
+    }
+
+    public static void cancelEditing(JTable table) {
+        if (table != null && table.isEditing() && table.getCellEditor() != null) {
+            table.getCellEditor().cancelCellEditing();
+        }
+    }
+
+    public static JScrollPane createTableScrollPane(JTable table) {
+        JScrollPane scroll = new JScrollPane(table);
+        scroll.setBorder(BorderFactory.createLineBorder(TABLE_GRID_COLOR));
+        scroll.getViewport().setBackground(Color.WHITE);
+        return scroll;
+    }
+
+    public static void addFormRow(JPanel form, GridBagConstraints gbc, int row, String labelText, JComponent field) {
+        addFormRow(form, gbc, row, createFormLabel(labelText), field);
+    }
+
+    public static void addFormRow(JPanel form, GridBagConstraints gbc, int row, JComponent label, JComponent field) {
+        gbc.gridx = 0;
+        gbc.gridy = row;
+        gbc.gridwidth = 1;
+        gbc.weightx = 0.0;
+        gbc.insets = new Insets(6, 0, 6, 14);
+        form.add(label, gbc);
+
+        gbc.gridx = 1;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(6, 0, 6, 0);
+        form.add(field, gbc);
+    }
+
+    public static void onTextChange(JTextComponent field, Runnable action) {
+        field.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) { action.run(); }
+            @Override
+            public void removeUpdate(DocumentEvent e) { action.run(); }
+            @Override
+            public void changedUpdate(DocumentEvent e) { action.run(); }
         });
+    }
+
+    public static JPanel createDialogFooter(JButton... buttons) {
+        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 12));
+        btnPanel.setBackground(FOOTER_BG);
+        btnPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, BORDER_COLOR),
+                new EmptyBorder(0, 14, 0, 14)
+        ));
+        for (JButton btn : buttons) {
+            btnPanel.add(btn);
+        }
+        return btnPanel;
+    }
+
+    public static void installEscapeClose(JDialog dlg) {
+        if (dlg != null) {
+            dlg.getRootPane().registerKeyboardAction(
+                    e -> dlg.dispose(),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+                    JComponent.WHEN_IN_FOCUSED_WINDOW
+            );
+        }
+    }
+
+    public static void confirmAndDelete(
+            Component parent,
+            String message,
+            String title,
+            Runnable deleteAction,
+            String successMessage,
+            Runnable onSuccess) {
+        int confirm = JOptionPane.showConfirmDialog(
+                parent,
+                message,
+                title,
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE
+        );
+        if (confirm != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            if (deleteAction != null) {
+                deleteAction.run();
+            }
+            if (successMessage != null && !successMessage.isEmpty()) {
+                JOptionPane.showMessageDialog(parent, successMessage, "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            }
+            if (onSuccess != null) {
+                onSuccess.run();
+            }
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            JOptionPane.showMessageDialog(parent, ex.getMessage(), "Gagal Menghapus", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    public static File chooseSaveFile(
+            Component parent,
+            String dialogTitle,
+            String filterDesc,
+            String ext,
+            String defaultFileName) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle(dialogTitle);
+        if (filterDesc != null && ext != null && !ext.isEmpty()) {
+            chooser.setFileFilter(new FileNameExtensionFilter(filterDesc, ext));
+        }
+        if (defaultFileName != null && !defaultFileName.isEmpty()) {
+            chooser.setSelectedFile(new File(defaultFileName));
+        }
+        if (chooser.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
+            return null;
+        }
+        File file = chooser.getSelectedFile();
+        if (ext != null && !ext.isEmpty()) {
+            String normalizedExt = ext.startsWith(".") ? ext.substring(1) : ext;
+            if (!file.getName().toLowerCase(Locale.ROOT).endsWith("." + normalizedExt.toLowerCase(Locale.ROOT))) {
+                file = new File(file.getParentFile(), file.getName() + "." + normalizedExt);
+            }
+        }
+        return file;
+    }
+
+    public static void finishModalDialog(JDialog dlg, Component relativeTo, int minWidth, JButton defaultButton) {
+        if (defaultButton != null) {
+            dlg.getRootPane().setDefaultButton(defaultButton);
+        }
+        installEscapeClose(dlg);
+        dlg.pack();
+        Dimension pref = dlg.getPreferredSize();
+        dlg.setSize(new Dimension(Math.max(minWidth, pref.width), pref.height));
+        dlg.setResizable(false);
+        dlg.setLocationRelativeTo(relativeTo);
+        dlg.setVisible(true);
+    }
+
+    public static String safeDisplayText(String value) {
+        return (value == null || value.trim().isEmpty()) ? "-" : value.trim();
     }
 
     public static void setColumnWidths(JTable table, int... widths) {
@@ -306,7 +562,7 @@ public class AppTheme {
             setBorderPainted(false);
             setOpaque(false);
             setBorder(new EmptyBorder(8, 18, 8, 18));
-            setCursor(new Cursor(Cursor.HAND_CURSOR));
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
             addMouseListener(new MouseAdapter() {
                 @Override
@@ -550,8 +806,8 @@ public class AppTheme {
 
                 JPanel cell = new JPanel(new GridBagLayout());
                 cell.setOpaque(true);
-                cell.setBackground(isSel ? PRIMARY_LIGHT : (r % 2 == 0 ? Color.WHITE : new Color(245, 249, 255)));
-                cell.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, new Color(220, 229, 240)));
+                cell.setBackground(isSel ? PRIMARY_LIGHT : (r % 2 == 0 ? Color.WHITE : TABLE_ALT_ROW));
+                cell.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, TABLE_GRID_COLOR));
                 cell.add(createPillLabel(text, bg, fg));
                 return cell;
             }
@@ -576,7 +832,102 @@ public class AppTheme {
         col.setCellEditor(new RowActionCell(table, onEdit, onDelete, editTooltip, deleteTooltip));
     }
 
-    public static Icon createEditIcon(Color color) {
+    public static Icon createSidebarIcon(String type, Color color) {
+        return new Icon() {
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                g2.translate(x, y);
+                g2.setColor(color);
+                g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+
+                switch (type) {
+                    case "DASHBOARD" -> {
+                        g2.draw(new RoundRectangle2D.Double(1.5, 1.5, 5.2, 5.2, 1.8, 1.8));
+                        g2.draw(new RoundRectangle2D.Double(9.3, 1.5, 5.2, 5.2, 1.8, 1.8));
+                        g2.draw(new RoundRectangle2D.Double(1.5, 9.3, 5.2, 5.2, 1.8, 1.8));
+                        g2.draw(new RoundRectangle2D.Double(9.3, 9.3, 5.2, 5.2, 1.8, 1.8));
+                    }
+                    case "KASIR" -> {
+                        g2.draw(new RoundRectangle2D.Double(2.5, 1.5, 11.0, 13.0, 2.2, 2.2));
+                        g2.draw(new Line2D.Double(5.2, 5.2, 10.8, 5.2));
+                        g2.draw(new Line2D.Double(5.2, 8.2, 10.8, 8.2));
+                        g2.draw(new Line2D.Double(5.2, 11.2, 8.5, 11.2));
+                    }
+                    case "TRANSAKSI" -> {
+                        g2.draw(new Line2D.Double(2.0, 5.0, 13.5, 5.0));
+                        g2.draw(new Line2D.Double(10.5, 2.2, 13.5, 5.0));
+                        g2.draw(new Line2D.Double(10.5, 7.8, 13.5, 5.0));
+                        g2.draw(new Line2D.Double(14.0, 11.0, 2.5, 11.0));
+                        g2.draw(new Line2D.Double(5.5, 8.2, 2.5, 11.0));
+                        g2.draw(new Line2D.Double(5.5, 13.8, 2.5, 11.0));
+                    }
+                    case "KENDARAAN" -> {
+                        Path2D.Double roof = new Path2D.Double();
+                        roof.moveTo(3.2, 7.5);
+                        roof.lineTo(4.8, 3.8);
+                        roof.lineTo(11.2, 3.8);
+                        roof.lineTo(12.8, 7.5);
+                        g2.draw(roof);
+                        g2.draw(new RoundRectangle2D.Double(1.5, 7.5, 13.0, 4.5, 2.2, 2.2));
+                        g2.draw(new Ellipse2D.Double(3.3, 11.3, 2.6, 2.6));
+                        g2.draw(new Ellipse2D.Double(10.1, 11.3, 2.6, 2.6));
+                        g2.draw(new Line2D.Double(4.0, 9.7, 5.4, 9.7));
+                        g2.draw(new Line2D.Double(10.6, 9.7, 12.0, 9.7));
+                    }
+                    case "PELANGGAN" -> {
+                        g2.draw(new Ellipse2D.Double(5.2, 1.8, 5.6, 5.6));
+                        Path2D.Double shoulders = new Path2D.Double();
+                        shoulders.moveTo(2.4, 14.0);
+                        shoulders.curveTo(2.4, 10.2, 5.0, 9.2, 8.0, 9.2);
+                        shoulders.curveTo(11.0, 9.2, 13.6, 10.2, 13.6, 14.0);
+                        g2.draw(shoulders);
+                    }
+                    case "PROMO" -> {
+                        Path2D.Double tag = new Path2D.Double();
+                        tag.moveTo(2.0, 2.2);
+                        tag.lineTo(8.2, 2.2);
+                        tag.lineTo(14.0, 8.0);
+                        tag.lineTo(8.0, 14.0);
+                        tag.lineTo(2.0, 8.2);
+                        tag.closePath();
+                        g2.draw(tag);
+                        g2.fill(new Ellipse2D.Double(4.5, 4.7, 2.2, 2.2));
+                    }
+                    case "PASSWORD" -> {
+                        g2.draw(new RoundRectangle2D.Double(2.8, 7.2, 10.4, 7.0, 2.2, 2.2));
+                        g2.draw(new Arc2D.Double(5.0, 2.0, 6.0, 7.2, 0, 180, Arc2D.OPEN));
+                        g2.draw(new Line2D.Double(5.0, 5.6, 5.0, 7.2));
+                        g2.draw(new Line2D.Double(11.0, 5.6, 11.0, 7.2));
+                    }
+                    case "LOGOUT" -> {
+                        Path2D.Double door = new Path2D.Double();
+                        door.moveTo(7.5, 2.0);
+                        door.lineTo(2.5, 2.0);
+                        door.lineTo(2.5, 14.0);
+                        door.lineTo(7.5, 14.0);
+                        g2.draw(door);
+                        g2.draw(new Line2D.Double(6.2, 8.0, 13.8, 8.0));
+                        g2.draw(new Line2D.Double(11.0, 5.2, 13.8, 8.0));
+                        g2.draw(new Line2D.Double(11.0, 10.8, 13.8, 8.0));
+                    }
+                    default -> {
+                    }
+                }
+                g2.dispose();
+            }
+
+            @Override
+            public int getIconWidth() { return 16; }
+
+            @Override
+            public int getIconHeight() { return 16; }
+        };
+    }
+
+    private static Icon createEditIcon(Color color) {
         return new Icon() {
             @Override
             public void paintIcon(Component c, Graphics g, int x, int y) {
@@ -607,7 +958,7 @@ public class AppTheme {
         };
     }
 
-    public static Icon createDeleteIcon(Color color) {
+    private static Icon createDeleteIcon(Color color) {
         return new Icon() {
             @Override
             public void paintIcon(Component c, Graphics g, int x, int y) {
@@ -654,7 +1005,7 @@ public class AppTheme {
                 setBorderPainted(false);
                 setOpaque(false);
                 setToolTipText(tooltip);
-                setCursor(new Cursor(Cursor.HAND_CURSOR));
+                setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
                 addMouseListener(new MouseAdapter() {
                     @Override
                     public void mouseEntered(MouseEvent e) {
@@ -733,12 +1084,12 @@ public class AppTheme {
             panel.add(btnDelete);
 
             wrapper.setOpaque(true);
-            wrapper.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, new Color(220, 229, 240)));
+            wrapper.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, TABLE_GRID_COLOR));
             wrapper.add(panel);
         }
 
         private void applyRowBackground(boolean isSelected, int row) {
-            wrapper.setBackground(isSelected ? PRIMARY_LIGHT : (row % 2 == 0 ? Color.WHITE : new Color(245, 249, 255)));
+            wrapper.setBackground(isSelected ? PRIMARY_LIGHT : (row % 2 == 0 ? Color.WHITE : TABLE_ALT_ROW));
         }
 
         @Override
@@ -780,7 +1131,15 @@ public class AppTheme {
         return "uploads/kendaraan/" + fileName;
     }
 
-    private static final Map<String, ImageIcon> VEHICLE_ICON_CACHE = new ConcurrentHashMap<>();
+    private static final int MAX_ICON_CACHE_ENTRIES = 64;
+    private static final Map<String, ImageIcon> VEHICLE_ICON_CACHE = Collections.synchronizedMap(
+            new LinkedHashMap<>(MAX_ICON_CACHE_ENTRIES, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, ImageIcon> eldest) {
+                    return size() > MAX_ICON_CACHE_ENTRIES;
+                }
+            }
+    );
 
     /**
      * Memuat gambar kendaraan dengan downscaling bertahap (anti-aliasing) dan dukungan HiDPI (1x & 2x).

@@ -1,9 +1,7 @@
 package rental.config;
 
 import java.io.BufferedReader;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -38,8 +36,7 @@ public final class AppConfig {
         if (!Files.exists(configPath)) {
             return;
         }
-        try (InputStreamReader reader = new InputStreamReader(
-                new FileInputStream(configPath.toFile()), StandardCharsets.UTF_8)) {
+        try (BufferedReader reader = Files.newBufferedReader(configPath, StandardCharsets.UTF_8)) {
             APP_PROPS.load(reader);
         } catch (IOException e) {
             System.err.println("Peringatan: Gagal membaca config.properties (" + e.getMessage() + ")");
@@ -93,17 +90,12 @@ public final class AppConfig {
         return APP_PROPS.getProperty(key, defaultValue);
     }
 
-    public static String getDbHost() {
+    private static String getDbHost() {
         return getEnv("DB_HOST", "localhost");
     }
 
-    public static String getDbPort() {
-        List<String> ports = getDbPorts();
-        return ports.isEmpty() ? "3306" : ports.get(0);
-    }
-
     public static List<String> getDbPorts() {
-        String rawPorts = getEnv("DB_PORT", "3306|3308");
+        String rawPorts = getEnv("DB_PORT", "3308|3306");
         List<String> ports = new ArrayList<>();
         for (String part : rawPorts.split("[|,]")) {
             String trimmed = part.trim();
@@ -117,7 +109,7 @@ public final class AppConfig {
         return Collections.unmodifiableList(ports);
     }
 
-    public static String getDbName() {
+    private static String getDbName() {
         return getEnv("DB_NAME", "rental_bormmm");
     }
 
@@ -129,28 +121,16 @@ public final class AppConfig {
         return getEnv("DB_PASSWORD", "");
     }
 
-    public static String getDbUrl() {
-        return getDbUrl(getDbPort());
-    }
-
     public static String getDbUrl(String port) {
         String useSSL = getProp("db.useSSL", "false");
         String allowPublicKeyRetrieval = getProp("db.allowPublicKeyRetrieval", "true");
-        String serverTimezone = getProp("db.serverTimezone", "UTC");
+        String serverTimezone = getProp("db.serverTimezone", "Asia/Makassar");
 
         return String.format(
-                "jdbc:mysql://%s:%s/%s?useSSL=%s&allowPublicKeyRetrieval=%s&serverTimezone=%s&connectTimeout=1500",
+                "jdbc:mysql://%s:%s/%s?useSSL=%s&allowPublicKeyRetrieval=%s&serverTimezone=%s&connectTimeout=3000",
                 getDbHost(), port, getDbName(),
                 useSSL, allowPublicKeyRetrieval, serverTimezone
         );
-    }
-
-    public static String getDefaultAdminUser() {
-        return getEnv("DEFAULT_ADMIN_USER", "admin");
-    }
-
-    public static String getDefaultAdminPass() {
-        return getEnv("DEFAULT_ADMIN_PASS", "admin123");
     }
 
     public static String getAppName() {
